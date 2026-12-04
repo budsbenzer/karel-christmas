@@ -145,3 +145,41 @@ export function starGeometry(outer: number, inner: number, depth: number): THREE
   g.translate(0, 0, -depth / 2);
   return g;
 }
+
+export function snowmanGeometry(): THREE.BufferGeometry {
+  const snow = '#f3f7fc';
+  const ball = (r: number, y: number) => part(new THREE.IcosahedronGeometry(r, 1).translate(0, y, 0), snow);
+  const coal = (x: number, y: number, z: number, r = 0.022) => part(new THREE.IcosahedronGeometry(r, 0).translate(x, y, z), '#2b2a33');
+  const nose = new THREE.ConeGeometry(0.03, 0.14, 6).rotateX(Math.PI / 2).translate(0, 0.84, 0.19);
+  const brim = new THREE.CylinderGeometry(0.15, 0.15, 0.025, 10).translate(0, 0.98, 0);
+  const hat = new THREE.CylinderGeometry(0.1, 0.11, 0.18, 10).translate(0, 1.08, 0);
+  const band = new THREE.CylinderGeometry(0.112, 0.112, 0.04, 10).translate(0, 1.02, 0);
+  const scarf = new THREE.TorusGeometry(0.14, 0.04, 5, 12).rotateX(Math.PI / 2).translate(0, 0.66, 0);
+  const tail = new THREE.BoxGeometry(0.07, 0.18, 0.03).rotateZ(0.2).translate(0.1, 0.56, 0.15);
+  const arm = (side: number) => {
+    const a = new THREE.Vector3(side * 0.2, 0.5, 0);
+    const b = new THREE.Vector3(side * 0.42, 0.68, 0.02);
+    const g = new THREE.CylinderGeometry(0.014, 0.014, a.distanceTo(b), 4);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()));
+    const mid = a.clone().add(b).multiplyScalar(0.5);
+    return part(g.translate(mid.x, mid.y, mid.z), '#6b4428');
+  };
+  return merge([
+    ball(0.3, 0.26),
+    ball(0.22, 0.6),
+    ball(0.16, 0.85),
+    coal(-0.055, 0.89, 0.14),
+    coal(0.055, 0.89, 0.14),
+    coal(0, 0.62, 0.215),
+    coal(0, 0.5, 0.21),
+    coal(0, 0.38, 0.27),
+    part(nose, '#f0822a'),
+    part(brim, '#2b2a33'),
+    part(hat, '#2b2a33'),
+    part(band, '#c8283a'),
+    part(scarf, '#c8283a'),
+    part(tail, '#c8283a'),
+    arm(-1),
+    arm(1),
+  ]);
+}

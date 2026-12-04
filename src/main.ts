@@ -36,7 +36,7 @@ const game = new GameView(stage, $('bubble'));
 
 let levelIndex = Math.max(0, LEVELS.findIndex((l) => l.id === (params.get('level') ?? store.get('level'))));
 const level = () => LEVELS[levelIndex];
-game.load(level().def, true);
+game.load(level().variants, true);
 
 const editor = new CodeEditor($('editor'), '', (code) => store.set(`code:${level().id}`, code));
 
@@ -55,14 +55,19 @@ async function loadLevel(i: number): Promise<void> {
   select.value = String(i);
   store.set('level', level().id);
   const def = level().def;
-  game.load(def, true);
+  game.load(level().variants, true);
   editor.setCode(store.get(`code:${level().id}`) ?? def.meta['code'] ?? '');
   $('level-title').textContent = def.title;
-  $('task').textContent = def.meta['aufgabe'] ?? goalText(goalOf(def));
+  $('task-text').textContent = def.meta['aufgabe'] ?? goalText(goalOf(def));
+  $('task-variants').hidden = level().variants.length < 2;
+  $('task-tip').textContent = def.meta['tipp'] ?? '';
+  $('task-tip').hidden = true;
+  $('btn-tip').hidden = !def.meta['tipp'];
   hideOverlay();
   updateHud();
 }
 select.addEventListener('change', () => void loadLevel(Number(select.value)));
+$('btn-tip').addEventListener('click', () => ($('task-tip').hidden = !$('task-tip').hidden));
 
 // ---- Status, overlay ----
 

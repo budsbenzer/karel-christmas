@@ -1,0 +1,30 @@
+# Titel: 10. Der verschneite Pfad
+# Ziel: ziel
+# Aufgabe: Ein schmaler Pfad mit vielen Kurven – und jedes Mal ein anderer! Der Roboter soll ihm bis zum Stern folgen. Ist vorne frei, fährt er weiter. Sonst muss er sich drehen.
+# Tipp: SOLANGE NICHT ZIEL ERREICHT MACHE … ENDE. Darin: WENN FREI VORN DANN VOR SONST … ENDE. Und bei SONST: Ist links frei? Dann LINKS, sonst RECHTS.
+# Code: SOLANGE NICHT ZIEL ERREICHT MACHE
+# Code:   -- Was soll der Roboter hier tun?
+# Code: ENDE
+#T##S##T#
+#>.._...#
+#__._._.#
+#__..._.#
+#______.#
+#___*...#
+##T###S##
+---
+#T##S##T#
+#v____.*#
+#.____._#
+#._...._#
+#._.____#
+#...____#
+##T###S##
+---
+#T##S##T#
+#_...___#
+#_._.___#
+#>._._.*#
+#___._._#
+#___..._#
+##T###S##

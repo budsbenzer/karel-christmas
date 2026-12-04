@@ -6,7 +6,10 @@ export const DX = [0, 1, 0, -1] as const;
 export const DY = [-1, 0, 1, 0] as const;
 
 export type ItemKind = 'zuckerstange' | 'lebkuchen' | 'geschenk';
-export type TileKind = 'boden' | 'wand' | 'baum' | 'abgrund';
+export type TileKind = 'boden' | 'wand' | 'baum' | 'schneemann' | 'abgrund';
+
+/** Walls, trees and snowmen block the robot. */
+export const isSolid = (k: TileKind) => k === 'wand' || k === 'baum' || k === 'schneemann';
 
 export interface Tile {
   kind: TileKind;
@@ -100,7 +103,7 @@ export class World {
   blockedReason(dir: Dir): BlockReason | null {
     const n = this.neighbor(dir);
     const t = this.tile(n.x, n.y);
-    if (t.kind === 'wand' || t.kind === 'baum') return 'wand';
+    if (isSolid(t.kind)) return 'wand';
     if (t.kind === 'abgrund') return null;
     if (Math.abs(t.blocks - this.here().blocks) > MAX_CLIMB) return 'zu-hoch';
     return null;
@@ -168,7 +171,7 @@ export class World {
   baue(): ActionEvent {
     const at = this.neighbor(this.robot.dir);
     const t = this.tile(at.x, at.y);
-    if (t.kind === 'wand' || t.kind === 'baum') return { type: 'build-fail', reason: 'wand' };
+    if (isSolid(t.kind)) return { type: 'build-fail', reason: 'wand' };
     if (t.kind === 'abgrund') return { type: 'build-fail', reason: 'abgrund' };
     if (t.blocks >= MAX_BLOCKS) return { type: 'build-fail', reason: 'zu-hoch' };
     t.blocks++;
@@ -190,8 +193,7 @@ export class World {
 
   wandVorn(): boolean {
     const n = this.neighbor(this.robot.dir);
-    const k = this.tile(n.x, n.y).kind;
-    return k === 'wand' || k === 'baum';
+    return isSolid(this.tile(n.x, n.y).kind);
   }
 
   kisteVorn(): boolean {

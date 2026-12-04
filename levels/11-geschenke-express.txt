@@ -1,0 +1,19 @@
+# Titel: 11. Geschenke-Express
+# Ziel: abliefern
+# Zeichen: G = gg
+# Aufgabe: Sammle alle Geschenke auf dem Weg ein und lege sie am Stern ab. Achtung: Manchmal liegen zwei Geschenke auf einem Feld – und jedes Mal woanders!
+# Tipp: SOLANGE ETWAS AUF BODEN MACHE NIMM ENDE hebt alles auf, was auf einem Feld liegt. Und am Stern: SOLANGE ETWAS IN TASCHE MACHE LEGE AB ENDE.
+# Code: SOLANGE FREI VORN MACHE
+# Code:   VOR
+# Code: ENDE
+#T##S###T###
+#>g..G.g.*##
+############
+---
+#T##S###T###
+#>.gg...G.*#
+############
+---
+#T##S###T###
+#>G.g*######
+############

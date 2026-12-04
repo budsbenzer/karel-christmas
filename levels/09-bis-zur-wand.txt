@@ -1,0 +1,18 @@
+# Titel: 9. Bis zur Wand
+# Ziel: ziel
+# Aufgabe: Der Weg ist bei jedem Start anders lang! Mit SOLANGE FREI VORN MACHE … ENDE fährt der Roboter, bis eine Wand kommt.
+# Tipp: SOLANGE fragt vor jeder Runde: Ist vorne frei? Wenn nicht, ist die Schleife zu Ende.
+# Code: VOR
+# Code: VOR
+# Code: VOR
+#T###S###T##
+#>...*######
+############
+---
+#T###S###T##
+#>........*#
+############
+---
+#T###S###T##
+#>......*###
+############

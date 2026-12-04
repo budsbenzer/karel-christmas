@@ -1,0 +1,9 @@
+# Titel: 6. Die Kistentreppe
+# Ziel: ziel
+# Zeichen: A = *3
+# Aufgabe: Der Stern liegt oben auf einem Kistenstapel. Baue dir eine Treppe! BAUE stellt eine Kiste auf das Feld vor dem Roboter.
+# Tipp: Jede Stufe darf nur eine Kiste höher sein als die davor. Der Stapel mit dem Stern ist 3 Kisten hoch.
+# Code: VOR
+#T#####
+#>.1.A#
+##S####

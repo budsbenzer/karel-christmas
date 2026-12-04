@@ -1,7 +1,8 @@
-# Titel: 4. Der Kistenberg
+# Titel: 5. Der Kistenberg
 # Ziel: ziel
 # Aufgabe: Ein Kistenberg versperrt den Weg! Der Roboter schafft nur eine Kiste hoch. Mit ABBAU nimmt er die oberste Kiste vor sich weg.
+# Tipp: Der Berg ist 3 Kisten hoch. Wie viele musst du abbauen, damit nur noch eine übrig ist?
 # Code: VOR
-#######
+#T#####
 #>.3.*#
-#######
+###S###

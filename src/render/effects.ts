@@ -70,3 +70,58 @@ export class Snow {
     (this.points.material as THREE.Material).dispose();
   }
 }
+
+/** A short burst of colorful confetti (one Points object, removed when done). */
+export class Confetti {
+  readonly points: THREE.Points;
+  private readonly vel: Float32Array;
+  private age = 0;
+  static readonly COLORS = ['#c8283a', '#2f8a4e', '#ffd84a', '#2d63b5', '#e07ab8', '#ffffff'];
+
+  constructor(origin: THREE.Vector3, flake: THREE.Texture, count = 160) {
+    const pos = new Float32Array(count * 3);
+    const col = new Float32Array(count * 3);
+    this.vel = new Float32Array(count * 3);
+    const c = new THREE.Color();
+    for (let i = 0; i < count; i++) {
+      pos.set([origin.x, origin.y, origin.z], i * 3);
+      const a = Math.random() * Math.PI * 2;
+      const up = 2.5 + Math.random() * 2.5;
+      const out = 0.6 + Math.random() * 1.4;
+      this.vel.set([Math.cos(a) * out, up, Math.sin(a) * out], i * 3);
+      c.set(Confetti.COLORS[i % Confetti.COLORS.length]);
+      col.set([c.r, c.g, c.b], i * 3);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    this.points = new THREE.Points(
+      geo,
+      new THREE.PointsMaterial({ size: 0.13, map: flake, vertexColors: true, transparent: true, depthWrite: false }),
+    );
+    this.points.frustumCulled = false;
+  }
+
+  /** Returns false when the burst is over. */
+  update(dt: number): boolean {
+    this.age += dt;
+    const attr = this.points.geometry.attributes.position as THREE.BufferAttribute;
+    const p = attr.array as Float32Array;
+    for (let i = 0; i < this.vel.length; i += 3) {
+      this.vel[i + 1] -= 6 * dt; // gravity
+      this.vel[i] *= 0.985; // air drag
+      this.vel[i + 2] *= 0.985;
+      p[i] += this.vel[i] * dt;
+      p[i + 1] += Math.max(this.vel[i + 1], -1.2) * dt; // flutter down slowly
+      p[i + 2] += this.vel[i + 2] * dt;
+    }
+    attr.needsUpdate = true;
+    (this.points.material as THREE.PointsMaterial).opacity = Math.min(1, 3.5 - this.age);
+    return this.age < 3.5;
+  }
+
+  dispose(): void {
+    this.points.geometry.dispose();
+    (this.points.material as THREE.Material).dispose();
+  }
+}

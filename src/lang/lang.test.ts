@@ -128,6 +128,12 @@ describe('interpreter', () => {
     expect(w.robot.dir).toBe(3);
   });
 
+  it('counts only robot actions, not condition checks', () => {
+    const { interp } = run('SOLANGE FREI VORN MACHE VOR ENDE JUBEL', corridor);
+    expect(interp.actions).toBe(5); // 4 × VOR + JUBEL; the 5 checks don't count
+    expect(interp.steps).toBe(10);
+  });
+
   it('short-circuits UND / ODER', () => {
     const { steps } = run('WENN WAND VORN UND FREI VORN DANN VOR ENDE WENN FREI VORN ODER WAND VORN DANN VOR ENDE', corridor);
     expect(steps.filter((s) => s.kind === 'check')).toHaveLength(2);

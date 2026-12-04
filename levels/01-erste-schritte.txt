@@ -1,7 +1,8 @@
 # Titel: 1. Erste Schritte
 # Ziel: ziel
 # Aufgabe: Fahre den Roboter zum leuchtenden Stern. Mit VOR fährt er ein Feld nach vorne.
+# Tipp: Schreibe VOR in jede Zeile – so oft, bis der Roboter am Stern ist. Dann klicke auf Start.
 # Code: VOR
-#######
+#T#####
 #>...*#
-#######
+###S###

@@ -1,0 +1,12 @@
+# Titel: 4. Post für den Stern
+# Ziel: abliefern
+# Aufgabe: Hebe das Geschenk mit NIMM auf. Bringe es zum Stern und lege es dort mit LEGE AB ab.
+# Tipp: NIMM hebt auf, was unter dem Roboter liegt. LEGE AB legt es auf das Feld, auf dem er gerade steht.
+# Code: VOR
+# Code: VOR
+# Code: NIMM
+#T#####
+#>.g..#
+####.##
+#_S_*_#
+#######

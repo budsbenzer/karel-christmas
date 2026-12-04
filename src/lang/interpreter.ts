@@ -46,7 +46,10 @@ const FAIL_TEXT: Record<string, [string, RuntimeKind]> = {
 export class Interpreter {
   /** Current execution state, innermost last. Read it whenever the generator pauses. */
   readonly stack: Frame[] = [];
+  /** Actions and checks so far; only used for the endless-program limit. */
   steps = 0;
+  /** Robot actions so far (moves, turns, NIMM, ...): the count shown to the kids. Checks don't count. */
+  actions = 0;
   private ops = 0;
   private depth = 0;
 
@@ -161,6 +164,7 @@ export class Interpreter {
     const w = this.world;
     if (name === 'STOP') throw new StopSignal();
     this.tick(span, true);
+    this.actions++;
     if (name === 'JUBEL') {
       yield { kind: 'cheer', span };
       return;

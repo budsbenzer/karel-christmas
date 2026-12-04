@@ -27,7 +27,8 @@ export class Stage {
   /** When set, the camera pans along with this object (orbit/zoom still work). */
   follow: THREE.Object3D | null = null;
   private readonly followLast = new THREE.Vector3();
-  private levelSize = 10;
+  private levelW = 10;
+  private levelH = 10;
   /** Debug: ?zoom=2 frames the camera closer. */
   private readonly zoom = Number(new URLSearchParams(location.search).get('zoom')) || 1;
 
@@ -76,25 +77,45 @@ export class Stage {
     this.snow.points.visible = on;
   }
 
-  /** Frame the camera on a level of the given size (in tiles), centered at the origin. */
-  frameLevel(size: number): void {
-    this.levelSize = size;
+  /** Frame the camera on a level of w × h tiles, centered at the origin. */
+  frameLevel(w: number, h: number): void {
+    this.levelW = w;
+    this.levelH = h;
     this.resetCamera();
   }
 
+  /** Closest camera distance (along a fixed viewing angle) at which the whole level fits on screen. */
   resetCamera(): void {
-    const radius = (this.levelSize * 0.5) / this.zoom;
-    const vfov = THREE.MathUtils.degToRad(this.camera.fov);
-    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * this.camera.aspect);
-    const dist = radius / Math.sin(Math.min(vfov, hfov) / 2);
-    const dir = new THREE.Vector3(0, 1, 0.8).normalize();
-    this.camera.position.copy(dir.multiplyScalar(dist));
-    this.controls.target.set(0, 0, 0.3);
-    this.controls.minDistance = dist * 0.35;
-    this.controls.maxDistance = dist * 1.6;
+    const w = this.levelW / 2;
+    const h = this.levelH / 2;
+    const target = new THREE.Vector3(0, 0, 0.2);
+    const dir = new THREE.Vector3(0, 1, 0.6).normalize();
+    // Level box: walls on top, the island's earthy front edge below.
+    const corners = [-w, w].flatMap((x) => [-h, h].flatMap((z) => [1, z > 0 ? -1.2 : 0].map((y) => new THREE.Vector3(x, y, z))));
+    const fits = (dist: number) => {
+      this.camera.position.copy(target).addScaledVector(dir, dist);
+      this.camera.lookAt(target);
+      this.camera.updateMatrixWorld();
+      return corners.every((c) => {
+        const p = c.clone().project(this.camera);
+        return Math.abs(p.x) < 0.94 && Math.abs(p.y) < 0.88 && p.z < 1;
+      });
+    };
+    let lo = 2;
+    let hi = 120;
+    for (let i = 0; i < 30; i++) {
+      const mid = (lo + hi) / 2;
+      if (fits(mid)) hi = mid;
+      else lo = mid;
+    }
+    const dist = hi / this.zoom;
+    this.camera.position.copy(target).addScaledVector(dir, dist);
+    this.controls.target.copy(target);
+    this.controls.minDistance = Math.min(dist * 0.35, 4);
+    this.controls.maxDistance = dist * 1.8;
     this.controls.update();
     if (this.follow) this.startFollow(this.follow);
-    this.scene.fog = new THREE.Fog('#e3d6e6', dist * 1.3, dist * 3);
+    this.scene.fog = new THREE.Fog('#e3d6e6', dist * 1.5, dist * 3.5);
   }
 
   startFollow(obj: THREE.Object3D | null): void {
@@ -135,7 +156,7 @@ export class Stage {
     const dt = Math.min(0.1, elapsed / 1000);
 
     this.anim.tick(now);
-    for (const f of this.onFrame) f(now, dt);
+    for (const f of [...this.onFrame]) f(now, dt); // copy: callbacks may remove themselves
     this.updateFollow();
     this.snow.update(dt, now);
     this.renderer.render(this.scene, this.camera);

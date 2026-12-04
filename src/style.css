@@ -141,12 +141,20 @@ body {
   border-top-color: var(--accent);
 }
 
+/* The card sits near the top so the cheering robot and confetti stay visible. */
 #overlay {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
-  background: rgba(30, 25, 50, 0.25);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 56px;
+  background: linear-gradient(rgba(30, 25, 50, 0.22), rgba(30, 25, 50, 0) 55%);
+  pointer-events: none;
+}
+
+.overlay-card {
+  pointer-events: auto;
 }
 
 #overlay[hidden] {
@@ -156,7 +164,7 @@ body {
 .overlay-card {
   background: var(--card);
   border-radius: 18px;
-  padding: 24px 32px;
+  padding: 18px 28px;
   text-align: center;
   box-shadow: 0 10px 40px rgba(30, 25, 50, 0.35);
   max-width: 440px;
@@ -222,6 +230,40 @@ header h1 {
 
 #task {
   line-height: 1.4;
+}
+
+#task .note {
+  margin-top: 6px;
+  color: #b5651d;
+  font-size: 0.9em;
+  font-weight: 600;
+}
+
+#task .note[hidden],
+#task button[hidden] {
+  display: none;
+}
+
+button.link {
+  border: none;
+  background: none;
+  padding: 0;
+  margin-top: 6px;
+  color: #2d63b5;
+  text-decoration: underline;
+  font-size: 0.9em;
+}
+
+button.link:hover:not(:disabled) {
+  background: none;
+}
+
+#task .tip {
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #fff6d6;
+  font-size: 0.95em;
 }
 
 #editor {

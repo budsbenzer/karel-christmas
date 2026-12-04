@@ -3,6 +3,7 @@ import type { Step } from '../lang/interpreter';
 import type { ActionEvent, LevelDef } from '../world/world';
 import { World } from '../world/world';
 import { easeIn, easeOutBack } from './anim';
+import { Confetti } from './effects';
 import { Robot } from './robot';
 import type { Stage } from './stage';
 import { BLOCK_H, ITEM_SCALE, WorldView } from './tiles';
@@ -32,6 +33,8 @@ const SENSOR_QUESTION: Record<string, string> = {
 export class GameView {
   world!: World;
   level!: LevelDef;
+  /** All maps of the current level; reset picks a random one when there are several. */
+  variants: LevelDef[] = [];
   private view!: WorldView;
   readonly robot: Robot;
   private readonly held: THREE.Mesh[] = [];
@@ -51,8 +54,19 @@ export class GameView {
     });
   }
 
-  /** Load a level fresh (also used for "Zurücksetzen"). */
-  load(level: LevelDef, frameCamera = false): void {
+  /** Load a level (a random variant if there are several). */
+  load(level: LevelDef | LevelDef[], frameCamera = false): void {
+    this.variants = Array.isArray(level) ? level : [level];
+    this.show(this.pickVariant(), frameCamera);
+  }
+
+  private pickVariant(): LevelDef {
+    const others = this.variants.filter((v) => v !== this.level);
+    const pool = others.length ? others : this.variants;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  private show(level: LevelDef, frameCamera: boolean): void {
     this.stage.anim.finishAll();
     if (this.view) {
       this.stage.scene.remove(this.view.group);
@@ -66,11 +80,15 @@ export class GameView {
     this.robot.relax();
     this.robot.place(this.view.tilePos(this.world.robot.x, this.world.robot.y), this.world.robot.dir);
     this.hideBubble();
-    if (frameCamera) this.stage.frameLevel(this.view.size);
+    if (frameCamera) this.stage.frameLevel(level.width, level.height);
   }
 
+  /** Back to the start; levels with variants switch to another map. */
   reset(): void {
-    if (this.level) this.load(this.level);
+    if (!this.level) return;
+    const next = this.variants.length > 1 ? this.pickVariant() : this.level;
+    const resized = next.width !== this.level.width || next.height !== this.level.height;
+    this.show(next, resized);
   }
 
   /** Has the world changed since it was loaded? */
@@ -156,6 +174,20 @@ export class GameView {
       case 'bag-empty':
         return robot.headShake();
     }
+  }
+
+  /** Victory: confetti burst over the robot plus the cheer animation. */
+  async celebrate(): Promise<void> {
+    const c = new Confetti(this.robot.root.position.clone().add(new THREE.Vector3(0, 0.8, 0)), this.stage.textures.flake);
+    this.stage.scene.add(c.points);
+    const tick = (_now: number, dt: number) => {
+      if (c.update(dt)) return;
+      this.stage.scene.remove(c.points);
+      c.dispose();
+      this.stage.onFrame.splice(this.stage.onFrame.indexOf(tick), 1);
+    };
+    this.stage.onFrame.push(tick);
+    await this.robot.cheer();
   }
 
   // ---- Speech bubble (HTML, positioned over the robot's head) ----

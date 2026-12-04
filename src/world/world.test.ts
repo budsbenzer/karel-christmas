@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseLevel } from './levelParser';
+import { parseLevel, parseLevelVariants } from './levelParser';
 import { World } from './world';
 import { goalMet, goalOf } from './goals';
 
@@ -103,5 +103,21 @@ describe('goals', () => {
     expect(goalMet('abliefern', a)).toBe(false); // still in the bag
     a.legeAb();
     expect(goalMet('abliefern', a)).toBe(true);
+  });
+});
+
+describe('level variants and custom cells', () => {
+  it('splits variants on --- and applies custom characters', () => {
+    const v = parseLevelVariants('# Zeichen: A = *2, B = zzl\n>AB\n---\n>.A');
+    expect(v).toHaveLength(2);
+    expect(v[0].tiles[0][1]).toMatchObject({ goal: true, blocks: 2 });
+    expect(v[0].tiles[0][2].items).toEqual(['zuckerstange', 'zuckerstange', 'lebkuchen']);
+    expect(v[1].tiles[0][2].goal).toBe(true);
+  });
+
+  it('snowmen block like walls', () => {
+    const w = lvl('>S');
+    expect(w.vor()).toEqual({ type: 'bump', reason: 'wand' });
+    expect(w.wandVorn()).toBe(true);
   });
 });

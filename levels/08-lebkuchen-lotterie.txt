@@ -1,0 +1,19 @@
+# Titel: 8. Lebkuchen-Lotterie
+# Ziel: sammeln
+# Aufgabe: Auf manchen Feldern liegt Lebkuchen – und bei jedem Start woanders! NIMM auf einem leeren Feld geht schief. Frage vorher: WENN ETWAS AUF BODEN DANN … ENDE.
+# Tipp: Fahre 7 Mal vor. Nach jedem VOR fragt der Roboter, ob etwas auf dem Boden liegt, und nimmt es nur dann.
+# Code: WIEDERHOLE 7 MAL
+# Code:   VOR
+# Code:   NIMM
+# Code: ENDE
+#T##S##T##
+#>l..l.ll#
+##########
+---
+#T##S##T##
+#>.ll...l#
+##########
+---
+#T##S##T##
+#>l.l.l.l#
+##########

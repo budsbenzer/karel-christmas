@@ -1,0 +1,19 @@
+# Titel: 7. Die Schneetreppe
+# Ziel: ziel
+# Aufgabe: Ein Weg wie eine Treppe – und daneben geht es tief runter! Mit ANWEISUNG bringst du dem Roboter ein neues Wort bei, zum Beispiel STUFE.
+# Tipp: Eine Stufe ist: VOR, RECHTS, VOR, LINKS. Wie oft brauchst du sie? Am Ende fehlt noch ein VOR.
+# Code: ANWEISUNG Stufe
+# Code:   VOR
+# Code:   RECHTS
+# Code:   VOR
+# Code:   LINKS
+# Code: ENDE
+# Code:
+# Code: Stufe
+########
+#>.____#
+#_..___#
+#__..__#
+#___.._#
+#____.*#
+########

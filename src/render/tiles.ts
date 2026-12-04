@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import type { ItemKind, World } from '../world/world';
 import { vertexColorMaterial } from './geo';
-import { itemGeometry, starGeometry, treeGeometry } from './models';
+import { itemGeometry, snowmanGeometry, starGeometry, treeGeometry } from './models';
 import { rng, type TextureSet } from './textures';
 
 export const FLOOR_DEPTH = 1.2;
-export const WALL_H = 0.85;
+export const WALL_H = 0.6;
 export const BLOCK_H = 0.5;
 export const ITEM_SCALE = 1.35;
 
@@ -28,7 +28,7 @@ export class WorldView {
   readonly group = new THREE.Group();
   readonly items = new THREE.Group();
   private readonly itemMeshes = new Map<string, THREE.Mesh[]>();
-  private readonly star: THREE.Mesh[] = [];
+  private readonly goals: { x: number; y: number; ring: THREE.Mesh; star: THREE.Mesh }[] = [];
   private giftVariant = 0;
 
   constructor(
@@ -44,20 +44,13 @@ export class WorldView {
     return new THREE.Vector3(x - (this.world.width - 1) / 2, h * BLOCK_H, y - (this.world.height - 1) / 2);
   }
 
-  get center(): THREE.Vector3 {
-    return new THREE.Vector3(0, 0, 0);
-  }
-
-  get size(): number {
-    return Math.max(this.world.width, this.world.height);
-  }
-
   private build(): void {
     const w = this.world;
     const r = rng(42);
     const floors: THREE.Vector3[] = [];
     const walls: THREE.Vector3[] = [];
     const trees: THREE.Vector3[] = [];
+    const snowmen: THREE.Vector3[] = [];
     for (let y = 0; y < w.height; y++)
       for (let x = 0; x < w.width; x++) {
         const t = w.tiles[y][x];
@@ -66,7 +59,8 @@ export class WorldView {
         floors.push(p);
         if (t.kind === 'wand') walls.push(p);
         if (t.kind === 'baum') trees.push(p);
-        if (t.goal) this.addGoal(p);
+        if (t.kind === 'schneemann') snowmen.push(p);
+        if (t.goal) this.addGoal(x, y);
       }
 
     const m = new THREE.Matrix4();
@@ -121,6 +115,15 @@ export class WorldView {
         );
       });
       this.group.add(treeMesh);
+    }
+
+    if (snowmen.length) {
+      const snowmanMesh = new THREE.InstancedMesh(snowmanGeometry(), vertexColorMaterial, snowmen.length);
+      snowmen.forEach((p, i) => {
+        // Face roughly towards the camera (south), with a little variation.
+        snowmanMesh.setMatrixAt(i, m.makeRotationY((r() - 0.5) * 0.8).setPosition(p.x, p.y, p.z));
+      });
+      this.group.add(snowmanMesh);
     }
 
     this.syncCrates();
@@ -192,15 +195,16 @@ export class WorldView {
     });
   }
 
-  private addGoal(p: THREE.Vector3): void {
+  private addGoal(x: number, y: number): void {
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(0.3, 0.42, 16).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: '#ffe066', transparent: true, opacity: 0.85 }),
     );
-    ring.position.set(p.x, p.y + 0.01, p.z);
-    const star = new THREE.Mesh(starGeometry(0.2, 0.09, 0.07), new THREE.MeshLambertMaterial({ color: '#ffd84a', emissive: '#8a6a00', flatShading: true }));
-    star.position.set(p.x, p.y + 0.75, p.z);
-    this.star.push(star);
+    const star = new THREE.Mesh(
+      starGeometry(0.2, 0.09, 0.07),
+      new THREE.MeshLambertMaterial({ color: '#ffd84a', emissive: '#8a6a00', flatShading: true }),
+    );
+    this.goals.push({ x, y, ring, star });
     this.group.add(ring, star);
   }
 
@@ -249,9 +253,12 @@ export class WorldView {
   }
 
   update(now: number): void {
-    for (const s of this.star) {
-      s.rotation.y = now / 700;
-      s.position.y = 0.75 + Math.sin(now / 500) * 0.05;
+    // Follow the tile height: the star may sit on crates, or crates may be built under it.
+    for (const g of this.goals) {
+      const p = this.tilePos(g.x, g.y);
+      g.ring.position.set(p.x, p.y + 0.01, p.z);
+      g.star.position.set(p.x, p.y + 0.75 + Math.sin(now / 500) * 0.05, p.z);
+      g.star.rotation.y = now / 700;
     }
   }
 }

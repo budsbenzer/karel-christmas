@@ -150,7 +150,7 @@ export class Runner {
     }
     const step = r.value;
     this.editor.showExec({ active: step.span, check: step.kind === 'check' ? step.value : null, frames: [...interp.stack] });
-    this.ev.onStep(interp.steps);
+    this.ev.onStep(interp.actions);
     this.inflight = this.game.animate(step);
     await this.inflight;
     this.inflight = null;
@@ -161,9 +161,9 @@ export class Runner {
       this.gen = null;
       this.editor.clearExec();
       this.setState('gewonnen');
-      this.ev.onMessage(`Geschafft! Aufgabe gelöst in ${interp.steps} Schritten.`, 'erfolg');
-      this.ev.onWin(interp.steps);
-      await this.game.robot.cheer();
+      this.ev.onMessage(`Geschafft! Aufgabe gelöst in ${interp.actions} Schritten.`, 'erfolg');
+      this.ev.onWin(interp.actions);
+      await this.game.celebrate();
       return true;
     }
     return false;

@@ -1,0 +1,23 @@
+# Titel: 12. Finale: Die große Bescherung
+# Ziel: abliefern
+# Zeichen: G = gg
+# Aufgabe: Das große Finale! Folge dem Pfad, sammle unterwegs alles ein und bringe alles zum Stern. Der Weg ist jedes Mal ein anderer.
+# Tipp: Nimm dein Programm vom verschneiten Pfad und baue das Einsammeln ein. Am Stern legst du alles ab, solange etwas in der Tasche ist.
+# Code: SOLANGE NICHT ZIEL ERREICHT MACHE
+# Code:   -- Einsammeln und dem Pfad folgen
+# Code: ENDE
+#T##S##T#
+#>g._l..#
+#__._._.#
+#__z.._g#
+#______.#
+#___*G..#
+##S###T##
+---
+#T##S##T#
+#_..g___#
+#_z_.___#
+#>._._.*#
+#___l_._#
+#___..g_#
+##S###T##
