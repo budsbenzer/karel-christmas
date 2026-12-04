@@ -4,6 +4,7 @@ import type { ActionEvent, LevelDef } from '../world/world';
 import { World } from '../world/world';
 import { easeIn, easeOutBack } from './anim';
 import { Confetti } from './effects';
+import { Sound } from '../audio/sound';
 import { Robot } from './robot';
 import { Tracks } from './tracks';
 import type { Stage } from './stage';
@@ -38,6 +39,7 @@ export class GameView {
   variants: LevelDef[] = [];
   private view!: WorldView;
   readonly robot: Robot;
+  readonly sound = new Sound();
   private readonly held: THREE.Mesh[] = [];
   private readonly tracks = new Tracks();
   private bubbleUntil = 0;
@@ -115,8 +117,13 @@ export class GameView {
 
   async animate(step: Step): Promise<void> {
     const speed = this.stage.anim.speed;
-    if (step.kind === 'cheer') return this.robot.cheer();
+    this.sound.speed = speed;
+    if (step.kind === 'cheer') {
+      this.sound.cheer();
+      return this.robot.cheer();
+    }
     if (step.kind === 'check') {
+      this.sound.check(step.value);
       this.bubble(`${SENSOR_QUESTION[step.sensor] ?? step.sensor} ${step.value ? 'Ja!' : 'Nein.'}`, step.value ? 'ja' : 'nein', 900 / speed);
       await this.stage.anim.wait(450);
       return;
@@ -125,26 +132,31 @@ export class GameView {
   }
 
   private async play(ev: ActionEvent): Promise<void> {
-    const { robot, view } = this;
+    const { robot, view, sound } = this;
     switch (ev.type) {
       case 'move': {
         const to = view.tilePos(ev.to.x, ev.to.y);
         const ms = 450;
+        sound.move();
         this.tracks.addMove(robot.root.position.clone(), to, performance.now(), ms / this.stage.anim.speed);
         return robot.driveTo(to, ms);
       }
       case 'turn':
+        sound.turn();
         return robot.turnTo(ev.to);
       case 'bump':
+        sound.bump();
         await robot.bump();
         robot.setSad();
         return;
       case 'fall':
+        sound.fall();
         return robot.fall(view.tilePos(ev.to.x, ev.to.y, 0).setY(robot.root.position.y));
       case 'pick': {
         const m = view.takeItem(ev.at.x, ev.at.y);
         if (!m) return;
         this.held.forEach((h) => (h.visible = false));
+        sound.pick();
         await robot.pick(m);
         this.held.push(m);
         return;
@@ -153,6 +165,7 @@ export class GameView {
         const m = this.held.pop();
         if (!m) return;
         const target = view.nextItemPos(ev.at.x, ev.at.y);
+        sound.drop();
         view.putItem(ev.at.x, ev.at.y, m, true);
         await robot.drop(m, view.items, target, ITEM_SCALE);
         if (this.held.length) this.held[this.held.length - 1].visible = true;
@@ -161,6 +174,7 @@ export class GameView {
       case 'build': {
         // The world already has the new crate: drop it in from above.
         const level = ev.h - 1;
+        sound.build();
         await robot.work((k) => {
           const f = easeOutBack(Math.min(1, k * 1.4));
           view.syncCrates({ x: ev.at.x, y: ev.at.y, level, dy: (1 - f) * 1.2, scale: Math.max(0.01, f) });
@@ -172,6 +186,7 @@ export class GameView {
       }
       case 'unbuild': {
         // The world already lost the crate: shrink it away.
+        sound.unbuild();
         await robot.work((k) => {
           const f = easeIn(k);
           view.syncCrates({ x: ev.at.x, y: ev.at.y, level: ev.h, dy: f * 0.6, scale: Math.max(0.01, 1 - f), extra: true });
@@ -184,6 +199,7 @@ export class GameView {
       case 'build-fail':
       case 'nothing-here':
       case 'bag-empty':
+        sound.no();
         await robot.headShake();
         robot.setSad();
         return;
@@ -201,6 +217,7 @@ export class GameView {
       this.stage.onFrame.splice(this.stage.onFrame.indexOf(tick), 1);
     };
     this.stage.onFrame.push(tick);
+    this.sound.win();
     await this.robot.cheer();
   }
 

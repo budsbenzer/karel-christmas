@@ -31,7 +31,8 @@ const store = {
 const forced = parseQuality(params.get('q'));
 const stage = new Stage($('viewport'), forced ?? 'mittel');
 const game = new GameView(stage, $('bubble'));
-if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as { game: GameView }).game = game;
+// Debug/test hook: ?debug exposes the game in the browser console.
+if (import.meta.env.DEV || params.has('debug')) (window as unknown as { game: GameView }).game = game;
 
 // ---- Levels and editor ----
 
@@ -199,6 +200,16 @@ function setFollow(on: boolean): void {
   $('btn-follow').classList.toggle('active', on);
 }
 $('btn-follow').addEventListener('click', () => setFollow(!stage.follow));
+
+// Sound on/off (remembered).
+function setSound(on: boolean): void {
+  game.sound.setEnabled(on);
+  $('btn-sound').textContent = on ? '🔊 Ton' : '🔇 Ton aus';
+  $('btn-sound').classList.toggle('active', !on);
+  store.set('ton', on ? '1' : '0');
+}
+$('btn-sound').addEventListener('click', () => setSound(!game.sound.enabled));
+setSound(store.get('ton') !== '0');
 
 onState('bereit');
 void loadLevel(levelIndex);

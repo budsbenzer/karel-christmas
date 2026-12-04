@@ -58,6 +58,7 @@ export class Runner {
     } catch (e) {
       if (!(e instanceof LangError)) throw e;
       this.editor.showExec({ error: e.span });
+      this.game.sound.oops();
       this.ev.onMessage(e.message, 'fehler');
       this.setState('fehler');
       return false;
@@ -67,6 +68,7 @@ export class Runner {
     this.interp = new Interpreter(program, this.game.world);
     this.gen = this.interp.run();
     this.ev.onMessage('Los geht’s!', 'info');
+    this.game.sound.start();
     this.ev.onStep(0);
     return true;
   }
