@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { ItemKind, World } from '../world/world';
 import { vertexColorMaterial } from './geo';
 import { itemGeometry, snowmanGeometry, starGeometry, treeGeometry } from './models';
+import { snowCapGeometry } from './snowcaps';
 import { rng, type TextureSet } from './textures';
 
 export const FLOOR_DEPTH = 1.2;
@@ -81,28 +82,21 @@ export class WorldView {
     });
     this.group.add(floorMesh);
 
-    // Walls with a snow cap of slightly varying thickness.
+    // Walls, with a continuous lumpy snow surface on top (see snowcaps.ts).
     if (walls.length) {
       const bricks = lambert(this.tex.bricks);
-      const snowMat = lambert(this.tex.snow);
       const wallMesh = new THREE.InstancedMesh(
         new THREE.BoxGeometry(1, WALL_H, 1).translate(0, WALL_H / 2, 0),
         [bricks, bricks, lambert(this.tex.cobble), bricks, bricks, bricks],
         walls.length,
       );
-      const capMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.84, 0.06, 0.84), snowMat, walls.length);
       walls.forEach((p, i) => {
-        const hScale = 0.92 + r() * 0.16;
-        wallMesh.setMatrixAt(i, m.makeScale(1, hScale, 1).setPosition(p.x, p.y, p.z));
+        wallMesh.setMatrixAt(i, m.makeTranslation(p.x, p.y, p.z));
         wallMesh.setColorAt(i, tint.setScalar(0.85 + r() * 0.2));
-        const capH = 0.6 + r() * 0.8;
-        const capW = 0.85 + r() * 0.2;
-        capMesh.setMatrixAt(
-          i,
-          m.makeScale(capW, capH, capW).setPosition(p.x + (r() - 0.5) * 0.08, WALL_H * hScale + 0.03 * capH - 0.01, p.z + (r() - 0.5) * 0.08),
-        );
       });
-      this.group.add(wallMesh, capMesh);
+      this.group.add(wallMesh);
+      const snow = snowCapGeometry(w, this.tilePos(0, 0, 0), WALL_H);
+      if (snow) this.group.add(new THREE.Mesh(snow, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
     }
 
     if (trees.length) {
