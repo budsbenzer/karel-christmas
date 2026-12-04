@@ -3,9 +3,10 @@ import * as THREE from 'three';
 /** Gradient sky dome via vertex colors: one cheap draw call, no textures. */
 export function makeSky(): THREE.Mesh {
   const geo = new THREE.SphereGeometry(80, 16, 12);
-  const top = new THREE.Color('#7f9fd6');
-  const horizon = new THREE.Color('#e9d9e6');
-  const bottom = new THREE.Color('#2a2f55');
+  // Dusk: deep blue overhead, a last pink-violet glow at the horizon, dark depths below the island.
+  const top = new THREE.Color('#1c2550');
+  const horizon = new THREE.Color('#8a6f96');
+  const bottom = new THREE.Color('#10132b');
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
   const c = new THREE.Color();

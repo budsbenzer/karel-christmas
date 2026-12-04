@@ -5,6 +5,8 @@ import { makeSky, Snow } from './effects';
 import { FrameStats, quality, type Quality, type QualityName } from './quality';
 import { makeTextures, type TextureSet } from './textures';
 
+const FOG = '#4b4f78';
+
 /**
  * Renderer, camera, lights, sky, snow and the frame loop.
  * Level content (WorldView, Robot) is added by the caller into `scene`.
@@ -22,6 +24,8 @@ export class Stage {
   snowEnabled = true;
   /** Extra per-frame callbacks (robot idle animation, goal star, ...). */
   readonly onFrame: ((now: number, dt: number) => void)[] = [];
+  /** Called when the quality preset changes. */
+  readonly onQuality: ((q: Quality) => void)[] = [];
 
   private lastFrame = 0;
   /** When set, the camera pans along with this object (orbit/zoom still work). */
@@ -40,11 +44,12 @@ export class Stage {
 
     this.textures = makeTextures();
     this.scene.add(makeSky());
-    this.scene.fog = new THREE.Fog('#e3d6e6', 20, 60);
-    this.scene.add(new THREE.HemisphereLight('#e4ecff', '#7a6450', 2.2));
-    const sun = new THREE.DirectionalLight('#fff0d8', 2.4);
-    sun.position.set(6, 12, 8);
-    this.scene.add(sun);
+    this.scene.fog = new THREE.Fog(FOG, 20, 60);
+    // Dusk: dim bluish sky light and a cool moon from the side; torches and lamps add warm pools.
+    this.scene.add(new THREE.HemisphereLight('#7385c0', '#3b2f3a', 0.95));
+    const moon = new THREE.DirectionalLight('#b8c8ff', 0.9);
+    moon.position.set(-7, 10, 5);
+    this.scene.add(moon);
 
     this.snow = new Snow(this.q.snowCount, 24, this.textures.flake);
     this.scene.add(this.snow.points);
@@ -70,6 +75,7 @@ export class Stage {
     this.snow.points.visible = this.snowEnabled;
     this.scene.add(this.snow.points);
     this.stats.reset();
+    for (const f of this.onQuality) f(this.q);
   }
 
   setSnow(on: boolean): void {
@@ -115,7 +121,7 @@ export class Stage {
     this.controls.maxDistance = dist * 1.8;
     this.controls.update();
     if (this.follow) this.startFollow(this.follow);
-    this.scene.fog = new THREE.Fog('#e3d6e6', dist * 1.5, dist * 3.5);
+    this.scene.fog = new THREE.Fog(FOG, dist * 1.5, dist * 3.5);
   }
 
   startFollow(obj: THREE.Object3D | null): void {

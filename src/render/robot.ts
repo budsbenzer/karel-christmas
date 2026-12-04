@@ -49,6 +49,9 @@ export class Robot {
   /** Carried items are parented here, in front of the hands. */
   readonly holder = new THREE.Group();
 
+  /** The robot's own lamp: a cool light that pulses gently. */
+  private readonly lamp = new THREE.PointLight('#cfeeff', 3.2, 4.5, 1.3);
+
   private nextBlink = 2000;
   private eyeSquint = 1; // multiplied into eye scale (blink, happy, ouch)
   private moving = false;
@@ -152,6 +155,9 @@ export class Robot {
     );
     this.shadow.position.y = 0.01;
     this.root.add(this.shadow);
+
+    this.lamp.position.set(0, 1.05, -0.15);
+    this.root.add(this.lamp);
   }
 
   place(pos: THREE.Vector3, dir: Dir): void {
@@ -172,6 +178,7 @@ export class Robot {
     const t = now / 1000;
     if (!this.moving) this.body.position.y = Math.sin(t * 2.2) * 0.008;
     this.antenna.rotation.z = Math.sin(t * 3.1) * 0.12;
+    this.lamp.intensity = 3.2 * (1 + 0.1 * Math.sin(t * 2.4) + 0.04 * Math.sin(t * 5.3));
     this.antenna.rotation.x = Math.sin(t * 2.3) * 0.08;
     let blink = 1;
     if (now > this.nextBlink) {

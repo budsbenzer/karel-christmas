@@ -3,6 +3,7 @@ import type { ItemKind, World } from '../world/world';
 import { vertexColorMaterial } from './geo';
 import { itemGeometry, snowmanGeometry, starGeometry, treeGeometry } from './models';
 import { snowCapGeometry } from './snowcaps';
+import { placeTorches, Torches } from './torches';
 import { rng, type TextureSet } from './textures';
 
 export const FLOOR_DEPTH = 1.2;
@@ -29,7 +30,8 @@ export class WorldView {
   readonly group = new THREE.Group();
   readonly items = new THREE.Group();
   private readonly itemMeshes = new Map<string, THREE.Mesh[]>();
-  private readonly goals: { x: number; y: number; ring: THREE.Mesh; star: THREE.Mesh }[] = [];
+  private readonly goals: { x: number; y: number; ring: THREE.Mesh; star: THREE.Mesh; light: THREE.PointLight }[] = [];
+  private torches: Torches | null = null;
   private giftVariant = 0;
 
   constructor(
@@ -100,15 +102,22 @@ export class WorldView {
     }
 
     if (trees.length) {
-      const treeMesh = new THREE.InstancedMesh(treeGeometry(), vertexColorMaterial, trees.length);
+      const geo = treeGeometry();
+      const treeMesh = new THREE.InstancedMesh(geo.body, vertexColorMaterial, trees.length);
+      const glowMesh = new THREE.InstancedMesh(geo.glow, new THREE.MeshBasicMaterial({ vertexColors: true }), trees.length);
       trees.forEach((p, i) => {
         const s = 0.85 + r() * 0.3;
-        treeMesh.setMatrixAt(
-          i,
-          m.compose(p, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 6), new THREE.Vector3(s, s, s)),
-        );
+        m.compose(p, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 6), new THREE.Vector3(s, s, s));
+        treeMesh.setMatrixAt(i, m);
+        glowMesh.setMatrixAt(i, m);
       });
-      this.group.add(treeMesh);
+      this.group.add(treeMesh, glowMesh);
+    }
+
+    const spots = placeTorches(w);
+    if (spots.length) {
+      this.torches = new Torches(spots, (x, y, h) => this.tilePos(x, y, h), WALL_H, this.tex.flake);
+      this.group.add(this.torches.group);
     }
 
     if (snowmen.length) {
@@ -198,8 +207,9 @@ export class WorldView {
       starGeometry(0.2, 0.09, 0.07),
       new THREE.MeshLambertMaterial({ color: '#ffd84a', emissive: '#8a6a00', flatShading: true }),
     );
-    this.goals.push({ x, y, ring, star });
-    this.group.add(ring, star);
+    const light = new THREE.PointLight('#ffd84a', 2.6, 3.8, 1.4);
+    this.goals.push({ x, y, ring, star, light });
+    this.group.add(ring, star, light);
   }
 
   makeItem(kind: ItemKind): THREE.Mesh {
@@ -232,8 +242,14 @@ export class WorldView {
     return this.itemMeshes.get(key(x, y))?.pop();
   }
 
+  /** How many torches get a real light (quality preset); the rest only glow. */
+  setLightBudget(n: number): void {
+    this.torches?.setBudget(n);
+  }
+
   /** Free per-level GPU resources. Shared textures, the vertex-color material and cached item geometries stay. */
   dispose(): void {
+    this.torches?.dispose();
     this.group.traverse((o) => {
       if (o instanceof THREE.InstancedMesh) {
         o.geometry.dispose();
@@ -253,6 +269,9 @@ export class WorldView {
       g.ring.position.set(p.x, p.y + 0.01, p.z);
       g.star.position.set(p.x, p.y + 0.75 + Math.sin(now / 500) * 0.05, p.z);
       g.star.rotation.y = now / 700;
+      g.light.position.set(p.x, p.y + 0.6, p.z);
+      g.light.intensity = 2.4 + Math.sin(now / 500) * 0.5;
     }
+    this.torches?.update(now);
   }
 }

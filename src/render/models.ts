@@ -98,8 +98,10 @@ export function itemGeometry(kind: ItemKind, variant = 0): THREE.BufferGeometry 
   return g;
 }
 
-export function treeGeometry(): THREE.BufferGeometry {
+/** A Christmas tree: `body` is lit normally, `glow` (baubles and star) is drawn unlit so it shines at dusk. */
+export function treeGeometry(): { body: THREE.BufferGeometry; glow: THREE.BufferGeometry } {
   const parts: THREE.BufferGeometry[] = [];
+  const glow: THREE.BufferGeometry[] = [];
   const trunk = new THREE.CylinderGeometry(0.08, 0.1, 0.3, 6);
   trunk.translate(0, 0.15, 0);
   parts.push(part(trunk, '#6b4428'));
@@ -121,14 +123,14 @@ export function treeGeometry(): THREE.BufferGeometry {
     const a = i * 2.1;
     const y = 0.32 + (i % 3) * 0.3;
     const rr = 0.42 - (i % 3) * 0.11;
-    const s = new THREE.IcosahedronGeometry(0.035, 0);
+    const s = new THREE.IcosahedronGeometry(0.045, 0);
     s.translate(Math.cos(a) * rr * 0.85, y, Math.sin(a) * rr * 0.85);
-    parts.push(part(s, baubles[i]));
+    glow.push(part(s, baubles[i]));
   }
   const star = starGeometry(0.09, 0.04, 0.03);
   star.translate(0, 1.36, 0);
-  parts.push(part(star, '#ffd84a'));
-  return merge(parts);
+  glow.push(part(star, '#ffe066'));
+  return { body: merge(parts), glow: merge(glow) };
 }
 
 export function starGeometry(outer: number, inner: number, depth: number): THREE.BufferGeometry {

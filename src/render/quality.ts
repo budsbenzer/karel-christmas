@@ -9,17 +9,19 @@ export interface Quality {
   /** Frame cap in fps (0 = vsync only). */
   fpsCap: number;
   snowCount: number;
+  /** Torches with a real point light (each costs per-pixel work everywhere). */
+  torchLights: number;
 }
 
 export function quality(name: QualityName): Quality {
   const dpr = window.devicePixelRatio || 1;
   switch (name) {
     case 'niedrig':
-      return { name, pixelRatio: 0.5, fpsCap: 30, snowCount: 250 };
+      return { name, pixelRatio: 0.5, fpsCap: 30, snowCount: 250, torchLights: 0 };
     case 'mittel':
-      return { name, pixelRatio: Math.min(dpr, 1), fpsCap: 0, snowCount: 700 };
+      return { name, pixelRatio: Math.min(dpr, 1), fpsCap: 0, snowCount: 700, torchLights: 4 };
     case 'hoch':
-      return { name, pixelRatio: Math.min(dpr, 2), fpsCap: 0, snowCount: 1500 };
+      return { name, pixelRatio: Math.min(dpr, 2), fpsCap: 0, snowCount: 1500, torchLights: 8 };
   }
 }
 

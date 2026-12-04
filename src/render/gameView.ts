@@ -47,6 +47,7 @@ export class GameView {
   ) {
     this.robot = new Robot(stage.anim, stage.textures.shadow);
     stage.scene.add(this.robot.root);
+    stage.onQuality.push((q) => this.view?.setLightBudget(q.torchLights));
     stage.onFrame.push((now) => {
       this.robot.update(now);
       this.view?.update(now);
@@ -77,6 +78,7 @@ export class GameView {
     this.world = new World(level);
     this.view = new WorldView(this.world, this.stage.textures);
     this.stage.scene.add(this.view.group);
+    this.view.setLightBudget(this.stage.q.torchLights);
     this.robot.relax();
     this.robot.place(this.view.tilePos(this.world.robot.x, this.world.robot.y), this.world.robot.dir);
     this.hideBubble();
