@@ -13,15 +13,85 @@
           <div id="level-title"></div>
           <div id="bag"></div>
         </div>
+        <div id="bubble" class="bubble" hidden></div>
+        <div id="camera-buttons">
+          <button id="btn-camera" title="Kamera zurücksetzen">Übersicht</button>
+          <button id="btn-follow" title="Die Kamera fährt mit dem Roboter mit">Kamera folgt</button>
+        </div>
+        <div id="overlay" hidden>
+          <div class="overlay-card">
+            <h2 id="overlay-title"></h2>
+            <p id="overlay-text"></p>
+            <div class="btn-row">
+              <button id="overlay-primary" class="primary"></button>
+              <button id="overlay-secondary"></button>
+            </div>
+          </div>
+        </div>
       </main>
+
       <aside id="side-pane">
         <header>
           <h1>Weihnachts-Roboter</h1>
-          <div class="subtitle">Grafiktest &middot; Meilenstein 1</div>
+          <div class="header-row">
+            <select id="level-select" aria-label="Level"></select>
+            <button id="btn-big" title="Große Schrift für den Beamer">A+</button>
+          </div>
         </header>
 
-        <section class="card">
-          <h2>Leistung</h2>
+        <section id="task" class="card"></section>
+
+        <div id="editor"></div>
+
+        <div id="status" hidden></div>
+
+        <div id="controls">
+          <div class="btn-row">
+            <button id="btn-start" class="primary" title="Programm starten (Strg+Enter)">▶ Start</button>
+            <button id="btn-pause" title="Anhalten, mit Start geht es weiter">⏸ Pause</button>
+            <button id="btn-step" title="Einen Schritt ausführen">⏭ Schritt</button>
+            <button id="btn-stop" title="Programm abbrechen">⏹ Stopp</button>
+            <button id="btn-reset" title="Alles auf Anfang">↺ Neu</button>
+          </div>
+          <div class="speed-row">
+            <label for="speed">Tempo</label>
+            <input id="speed" type="range" min="1" max="5" value="2" />
+            <span id="steps"></span>
+          </div>
+        </div>
+
+        <details id="palette" class="card">
+          <summary>Befehle zum Einfügen</summary>
+          <div class="palette-group">
+            <span>Befehle</span>
+            <button data-insert="VOR">VOR</button>
+            <button data-insert="ZURÜCK">ZURÜCK</button>
+            <button data-insert="LINKS">LINKS</button>
+            <button data-insert="RECHTS">RECHTS</button>
+            <button data-insert="NIMM">NIMM</button>
+            <button data-insert="LEGE AB">LEGE AB</button>
+            <button data-insert="BAUE">BAUE</button>
+            <button data-insert="ABBAU">ABBAU</button>
+            <button data-insert="JUBEL">JUBEL</button>
+          </div>
+          <div class="palette-group">
+            <span>Blöcke</span>
+            <button data-insert="WIEDERHOLE 3 MAL&#10;  &#10;ENDE">WIEDERHOLE … MAL</button>
+            <button data-insert="WIEDERHOLE IMMER&#10;  &#10;ENDE">WIEDERHOLE IMMER</button>
+            <button data-insert="WENN FREI VORN DANN&#10;  &#10;SONST&#10;  &#10;ENDE">WENN … DANN … SONST</button>
+            <button data-insert="SOLANGE FREI VORN MACHE&#10;  &#10;ENDE">SOLANGE … MACHE</button>
+            <button data-insert="ANWEISUNG NAME&#10;  &#10;ENDE">ANWEISUNG</button>
+          </div>
+          <div class="palette-group">
+            <span>Fragen</span>
+            <code>FREI VORN</code> <code>FREI LINKS</code> <code>FREI RECHTS</code> <code>ETWAS AUF BODEN</code>
+            <code>TASCHE LEER</code> <code>WAND VORN</code> <code>KISTE VORN</code> <code>ZIEL ERREICHT</code>
+            <code>BLICK NACH NORDEN</code> &nbsp;mit <code>NICHT</code> <code>UND</code> <code>ODER</code>
+          </div>
+        </details>
+
+        <details id="tech" class="card">
+          <summary>Technik</summary>
           <table id="perf">
             <tr><th>Bilder/s</th><td id="p-fps">–</td></tr>
             <tr><th>Bildzeit</th><td id="p-ms">–</td></tr>
@@ -31,42 +101,13 @@
             <tr><th>Grafikchip</th><td id="p-gpu">–</td></tr>
           </table>
           <div id="auto-note"></div>
-        </section>
-
-        <section class="card">
-          <h2>Qualität</h2>
           <div class="btn-row" id="quality-buttons">
             <button data-q="niedrig">Niedrig</button>
             <button data-q="mittel">Mittel</button>
             <button data-q="hoch">Hoch</button>
           </div>
           <label class="check"><input type="checkbox" id="snow" checked /> Schnee</label>
-        </section>
-
-        <section class="card">
-          <h2>Roboter</h2>
-          <div class="btn-row">
-            <button id="btn-auto">Autopilot: an</button>
-            <button id="btn-cheer">Jubel</button>
-            <button id="btn-fall">Absturz testen</button>
-            <button id="btn-camera">Kamera zurücksetzen</button>
-            <button id="btn-follow">Kamera folgt</button>
-          </div>
-        </section>
-
-        <section class="card code-preview">
-          <h2>Programm <span class="soon">(kommt in Meilenstein 2)</span></h2>
-          <pre>WIEDERHOLE IMMER
-  WENN ETWAS AUF BODEN DANN
-    NIMM
-  ENDE
-  WENN FREI VORN DANN
-    VOR
-  SONST
-    LINKS
-  ENDE
-ENDE</pre>
-        </section>
+        </details>
       </aside>
     </div>
     <script type="module" src="/src/main.ts"></script>

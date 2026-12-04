@@ -307,6 +307,25 @@ export class Robot {
     this.eyeSquint = 1;
   }
 
+  /** "No": shake the head with squinting eyes (nothing to pick up, empty bag, ...). */
+  async headShake(ms = 600): Promise<void> {
+    this.eyeSquint = 0.5;
+    await this.anim.tween(ms, (k) => (this.head.rotation.y = Math.sin(k * Math.PI * 4) * 0.35 * (1 - k)), linear);
+    this.eyeSquint = 1;
+  }
+
+  /** Reach forward with both arms while `during` runs (building or removing a crate in front). */
+  async work(during: (k: number) => void, ms = 650): Promise<void> {
+    await this.anim.tween(ms, (k) => {
+      const reach = Math.sin(Math.min(1, k * 1.3) * Math.PI);
+      this.setArms(reach * 0.9);
+      this.body.rotation.x = -0.15 * reach;
+      during(k);
+    });
+    this.setArms(0);
+    this.body.rotation.x = 0;
+  }
+
   /** Stop all ongoing poses (for resets). */
   relax(): void {
     this.setArms(0);

@@ -58,7 +58,6 @@ export class WorldView {
     const floors: THREE.Vector3[] = [];
     const walls: THREE.Vector3[] = [];
     const trees: THREE.Vector3[] = [];
-    const crates: THREE.Vector3[] = [];
     for (let y = 0; y < w.height; y++)
       for (let x = 0; x < w.width; x++) {
         const t = w.tiles[y][x];
@@ -67,7 +66,6 @@ export class WorldView {
         floors.push(p);
         if (t.kind === 'wand') walls.push(p);
         if (t.kind === 'baum') trees.push(p);
-        for (let i = 0; i < t.blocks; i++) crates.push(p.clone().setY(i * BLOCK_H + BLOCK_H / 2));
         if (t.goal) this.addGoal(p);
       }
 
@@ -125,27 +123,73 @@ export class WorldView {
       this.group.add(treeMesh);
     }
 
-    if (crates.length) {
-      const crateTop = lambert(this.tex.crate);
-      const crateSide = lambert(this.tex.crateSide);
-      const crateMesh = new THREE.InstancedMesh(
-        new THREE.BoxGeometry(0.96, BLOCK_H, 0.96),
-        [crateSide, crateSide, crateTop, crateTop, crateSide, crateSide],
-        crates.length,
-      );
-      crates.forEach((p, i) => {
-        crateMesh.setMatrixAt(
-          i,
-          m.makeRotationY(Math.floor(r() * 4) * (Math.PI / 2) + (r() - 0.5) * 0.08).setPosition(p.x, p.y, p.z),
-        );
-        crateMesh.setColorAt(i, tint.setScalar(0.85 + r() * 0.2));
-      });
-      this.group.add(crateMesh);
-    }
+    this.syncCrates();
 
     // Items.
     for (let y = 0; y < w.height; y++)
       for (let x = 0; x < w.width; x++) for (const item of w.tiles[y][x].items) this.putItem(x, y, this.makeItem(item));
+  }
+
+  // ---- Crates: one instanced mesh, rebuilt from the world's block counts whenever they change ----
+
+  private crateMesh: THREE.InstancedMesh | null = null;
+
+  private ensureCrateCapacity(n: number): THREE.InstancedMesh {
+    if (this.crateMesh && this.crateMesh.instanceMatrix.count >= n) return this.crateMesh;
+    if (this.crateMesh) {
+      this.group.remove(this.crateMesh);
+      this.crateMesh.dispose();
+    }
+    const top = new THREE.MeshLambertMaterial({ map: this.tex.crate });
+    const side = new THREE.MeshLambertMaterial({ map: this.tex.crateSide });
+    this.crateMesh = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.96, BLOCK_H, 0.96),
+      [side, side, top, top, side, side],
+      Math.max(32, n * 2),
+    );
+    this.group.add(this.crateMesh);
+    return this.crateMesh;
+  }
+
+  /**
+   * Rebuild all crate instances. `anim` lifts/scales one crate (the one at stack position `level`
+   * on tile x,y) for build/remove animations; `extra` draws one more crate that is no longer in the world.
+   */
+  syncCrates(anim?: { x: number; y: number; level: number; dy: number; scale: number; extra?: boolean }): void {
+    const w = this.world;
+    const slots: { x: number; y: number; level: number }[] = [];
+    for (let y = 0; y < w.height; y++)
+      for (let x = 0; x < w.width; x++) for (let l = 0; l < w.tiles[y][x].blocks; l++) slots.push({ x, y, level: l });
+    if (anim?.extra) slots.push({ x: anim.x, y: anim.y, level: anim.level });
+    const mesh = this.ensureCrateCapacity(slots.length);
+    const m = new THREE.Matrix4();
+    const tint = new THREE.Color();
+    slots.forEach((c, i) => {
+      const r = rng(c.x * 7919 + c.y * 104729 + c.level * 31);
+      const p = this.tilePos(c.x, c.y, 0).setY(c.level * BLOCK_H + BLOCK_H / 2);
+      let s = 1;
+      if (anim && anim.x === c.x && anim.y === c.y && anim.level === c.level) {
+        p.y += anim.dy;
+        s = anim.scale;
+      }
+      m.makeRotationY(Math.floor(r() * 4) * (Math.PI / 2) + (r() - 0.5) * 0.08)
+        .scale(new THREE.Vector3(s, s, s))
+        .setPosition(p);
+      mesh.setMatrixAt(i, m);
+      mesh.setColorAt(i, tint.setScalar(0.85 + r() * 0.2));
+    });
+    mesh.count = slots.length;
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }
+
+  /** Move the items on a tile to its current surface height (after a crate was added or removed). */
+  relayoutItems(x: number, y: number, liftBy = 0): void {
+    const list = this.itemMeshes.get(key(x, y)) ?? [];
+    list.forEach((mesh, i) => {
+      const [ox, oz] = SLOTS[i % SLOTS.length];
+      mesh.position.copy(this.tilePos(x, y)).add(new THREE.Vector3(ox, liftBy, oz));
+    });
   }
 
   private addGoal(p: THREE.Vector3): void {

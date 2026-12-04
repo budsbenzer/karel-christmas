@@ -1,0 +1,9 @@
+# Titel: 3. Zuckerstangen-Allee
+# Ziel: sammeln
+# Aufgabe: Sammle alle Zuckerstangen ein. Tipp: WIEDERHOLE 6 MAL … ENDE spart viel Tipparbeit!
+# Code: WIEDERHOLE 6 MAL
+# Code:   VOR
+# Code: ENDE
+#########
+#>zzzzzz#
+#########

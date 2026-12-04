@@ -1,0 +1,188 @@
+import * as THREE from 'three';
+import type { Step } from '../lang/interpreter';
+import type { ActionEvent, LevelDef } from '../world/world';
+import { World } from '../world/world';
+import { easeIn, easeOutBack } from './anim';
+import { Robot } from './robot';
+import type { Stage } from './stage';
+import { BLOCK_H, ITEM_SCALE, WorldView } from './tiles';
+
+export type BubbleKind = 'info' | 'ja' | 'nein' | 'fehler';
+
+const SENSOR_QUESTION: Record<string, string> = {
+  'FREI VORN': 'Vorne frei?',
+  'FREI LINKS': 'Links frei?',
+  'FREI RECHTS': 'Rechts frei?',
+  'ETWAS AUF BODEN': 'Liegt hier was?',
+  'ETWAS IN TASCHE': 'Was in der Tasche?',
+  'TASCHE LEER': 'Tasche leer?',
+  'WAND VORN': 'Wand vorne?',
+  'KISTE VORN': 'Kiste vorne?',
+  'ZIEL ERREICHT': 'Am Ziel?',
+  'BLICK NACH NORDEN': 'Blick nach Norden?',
+  'BLICK NACH OSTEN': 'Blick nach Osten?',
+  'BLICK NACH SUEDEN': 'Blick nach Süden?',
+  'BLICK NACH WESTEN': 'Blick nach Westen?',
+};
+
+/**
+ * The 3D game: owns the current World, its WorldView, the robot and the speech bubble.
+ * `animate(step)` plays one interpreter step.
+ */
+export class GameView {
+  world!: World;
+  level!: LevelDef;
+  private view!: WorldView;
+  readonly robot: Robot;
+  private readonly held: THREE.Mesh[] = [];
+  private bubbleUntil = 0;
+  private readonly bubbleAnchor = new THREE.Vector3();
+
+  constructor(
+    readonly stage: Stage,
+    private readonly bubbleEl: HTMLElement,
+  ) {
+    this.robot = new Robot(stage.anim, stage.textures.shadow);
+    stage.scene.add(this.robot.root);
+    stage.onFrame.push((now) => {
+      this.robot.update(now);
+      this.view?.update(now);
+      this.updateBubble(now);
+    });
+  }
+
+  /** Load a level fresh (also used for "Zurücksetzen"). */
+  load(level: LevelDef, frameCamera = false): void {
+    this.stage.anim.finishAll();
+    if (this.view) {
+      this.stage.scene.remove(this.view.group);
+      this.view.dispose();
+    }
+    for (const m of this.held.splice(0)) this.robot.holder.remove(m);
+    this.level = level;
+    this.world = new World(level);
+    this.view = new WorldView(this.world, this.stage.textures);
+    this.stage.scene.add(this.view.group);
+    this.robot.relax();
+    this.robot.place(this.view.tilePos(this.world.robot.x, this.world.robot.y), this.world.robot.dir);
+    this.hideBubble();
+    if (frameCamera) this.stage.frameLevel(this.view.size);
+  }
+
+  reset(): void {
+    if (this.level) this.load(this.level);
+  }
+
+  /** Has the world changed since it was loaded? */
+  get dirty(): boolean {
+    const s = this.level.start;
+    const r = this.world.robot;
+    return this.world.fallen || r.x !== s.x || r.y !== s.y || r.dir !== s.dir || this.world.bag.length > 0 || this.changedTiles();
+  }
+
+  private changedTiles(): boolean {
+    return this.world.tiles.some((row, y) =>
+      row.some((t, x) => {
+        const o = this.level.tiles[y][x];
+        return t.blocks !== o.blocks || t.items.length !== o.items.length;
+      }),
+    );
+  }
+
+  async animate(step: Step): Promise<void> {
+    const speed = this.stage.anim.speed;
+    if (step.kind === 'cheer') return this.robot.cheer();
+    if (step.kind === 'check') {
+      this.bubble(`${SENSOR_QUESTION[step.sensor] ?? step.sensor} ${step.value ? 'Ja!' : 'Nein.'}`, step.value ? 'ja' : 'nein', 900 / speed);
+      await this.stage.anim.wait(450);
+      return;
+    }
+    await this.play(step.event);
+  }
+
+  private async play(ev: ActionEvent): Promise<void> {
+    const { robot, view } = this;
+    switch (ev.type) {
+      case 'move':
+        return robot.driveTo(view.tilePos(ev.to.x, ev.to.y));
+      case 'turn':
+        return robot.turnTo(ev.to);
+      case 'bump':
+        return robot.bump();
+      case 'fall':
+        return robot.fall(view.tilePos(ev.to.x, ev.to.y, 0).setY(robot.root.position.y));
+      case 'pick': {
+        const m = view.takeItem(ev.at.x, ev.at.y);
+        if (!m) return;
+        this.held.forEach((h) => (h.visible = false));
+        await robot.pick(m);
+        this.held.push(m);
+        return;
+      }
+      case 'drop': {
+        const m = this.held.pop();
+        if (!m) return;
+        const target = view.nextItemPos(ev.at.x, ev.at.y);
+        view.putItem(ev.at.x, ev.at.y, m, true);
+        await robot.drop(m, view.items, target, ITEM_SCALE);
+        if (this.held.length) this.held[this.held.length - 1].visible = true;
+        return;
+      }
+      case 'build': {
+        // The world already has the new crate: drop it in from above.
+        const level = ev.h - 1;
+        await robot.work((k) => {
+          const f = easeOutBack(Math.min(1, k * 1.4));
+          view.syncCrates({ x: ev.at.x, y: ev.at.y, level, dy: (1 - f) * 1.2, scale: Math.max(0.01, f) });
+          view.relayoutItems(ev.at.x, ev.at.y, -(1 - Math.min(1, f)) * BLOCK_H);
+        });
+        view.syncCrates();
+        view.relayoutItems(ev.at.x, ev.at.y);
+        return;
+      }
+      case 'unbuild': {
+        // The world already lost the crate: shrink it away.
+        await robot.work((k) => {
+          const f = easeIn(k);
+          view.syncCrates({ x: ev.at.x, y: ev.at.y, level: ev.h, dy: f * 0.6, scale: Math.max(0.01, 1 - f), extra: true });
+          view.relayoutItems(ev.at.x, ev.at.y, (1 - f) * BLOCK_H);
+        });
+        view.syncCrates();
+        view.relayoutItems(ev.at.x, ev.at.y);
+        return;
+      }
+      case 'build-fail':
+      case 'nothing-here':
+      case 'bag-empty':
+        return robot.headShake();
+    }
+  }
+
+  // ---- Speech bubble (HTML, positioned over the robot's head) ----
+
+  bubble(text: string, kind: BubbleKind = 'info', ms = 0): void {
+    this.bubbleEl.textContent = text;
+    this.bubbleEl.className = `bubble ${kind}`;
+    this.bubbleEl.hidden = false;
+    this.bubbleUntil = ms ? performance.now() + ms : Infinity;
+  }
+
+  hideBubble(): void {
+    this.bubbleEl.hidden = true;
+  }
+
+  private updateBubble(now: number): void {
+    if (this.bubbleEl.hidden) return;
+    if (now > this.bubbleUntil) {
+      this.hideBubble();
+      return;
+    }
+    const r = this.robot.root;
+    this.bubbleAnchor.copy(r.position).add(new THREE.Vector3(0, 1.15, 0));
+    if (!r.visible || r.position.y < -1) this.bubbleAnchor.copy(this.view.tilePos(this.world.robot.x, this.world.robot.y, 0)).add(new THREE.Vector3(0, 1, 0));
+    const p = this.bubbleAnchor.project(this.stage.camera);
+    const canvas = this.stage.renderer.domElement;
+    this.bubbleEl.style.left = `${((p.x + 1) / 2) * canvas.clientWidth}px`;
+    this.bubbleEl.style.top = `${((1 - p.y) / 2) * canvas.clientHeight}px`;
+  }
+}

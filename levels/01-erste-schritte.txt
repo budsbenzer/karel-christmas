@@ -1,0 +1,7 @@
+# Titel: 1. Erste Schritte
+# Ziel: ziel
+# Aufgabe: Fahre den Roboter zum leuchtenden Stern. Mit VOR fährt er ein Feld nach vorne.
+# Code: VOR
+#######
+#>...*#
+#######

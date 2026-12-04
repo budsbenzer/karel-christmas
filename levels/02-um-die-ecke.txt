@@ -1,0 +1,10 @@
+# Titel: 2. Um die Ecke
+# Ziel: ziel
+# Aufgabe: Der Stern ist um die Ecke. Mit LINKS und RECHTS dreht sich der Roboter.
+# Code: VOR
+######
+#>..T#
+###.##
+###.##
+###*##
+######

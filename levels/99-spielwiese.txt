@@ -1,0 +1,24 @@
+# Titel: Spielwiese – Weihnachtsdorf
+# Aufgabe: Hier gibt es keine Aufgabe. Probiere aus, was du willst!
+# Code: -- Ein Roboter, der alles einsammelt, was er findet:
+# Code: WIEDERHOLE IMMER
+# Code:   WENN ETWAS AUF BODEN DANN
+# Code:     NIMM
+# Code:   ENDE
+# Code:   WENN FREI VORN DANN
+# Code:     VOR
+# Code:   SONST
+# Code:     LINKS
+# Code:   ENDE
+# Code: ENDE
+################
+#>...z....T#...#
+#.##...g...#.l.#
+#..#..___..#...#
+#z.#..___....1.#
+#..........123.#
+#.T..g.....12..#
+#....##..z.....#
+#.l..#....__..*#
+#....#..g.__...#
+################

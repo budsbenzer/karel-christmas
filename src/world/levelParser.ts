@@ -4,7 +4,9 @@ import type { Dir, ItemKind, LevelDef, RobotState, Tile } from './world';
  * Level text format:
  *
  *   # Titel: Die erste Zuckerstange      <- header lines: "# Key: value" (hash, space)
- *   # Ziel: alles sammeln
+ *   # Ziel: sammeln                      <- sammeln | ziel | abliefern (see goals.ts)
+ *   # Aufgabe: Hol dir die Zuckerstange! <- task text shown to the kids (optional)
+ *   # Code: VOR                          <- starter code; repeat the header for more lines
  *   #####                                <- grid lines: no spaces
  *   #>.z#
  *   #####
@@ -45,9 +47,14 @@ export function parseLevel(text: string): LevelDef {
   const rows: string[] = [];
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trimEnd();
-    const header = /^#\s+([^:]+):\s*(.*)$/.exec(line);
+    const header = /^#\s+([^:]+):(.*)$/.exec(line);
     if (header) {
-      meta[header[1].trim().toLowerCase()] = header[2];
+      const key = header[1].trim().toLowerCase();
+      // Code keeps its indentation (only the space after the colon is dropped); repeated lines are joined.
+      const value = key === 'code' ? header[2].replace(/^ /, '') : header[2].trim();
+      if (key in meta && key === 'code') meta[key] += `\n${value}`;
+      else if (key in meta && key === 'aufgabe') meta[key] += ` ${value}`;
+      else meta[key] = value;
     } else if (line.trim() !== '') {
       rows.push(line.trim());
     }

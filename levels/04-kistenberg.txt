@@ -1,0 +1,7 @@
+# Titel: 4. Der Kistenberg
+# Ziel: ziel
+# Aufgabe: Ein Kistenberg versperrt den Weg! Der Roboter schafft nur eine Kiste hoch. Mit ABBAU nimmt er die oberste Kiste vor sich weg.
+# Code: VOR
+#######
+#>.3.*#
+#######

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseLevel } from './levelParser';
 import { World } from './world';
+import { goalMet, goalOf } from './goals';
 
 const lvl = (s: string) => new World(parseLevel(s));
 
@@ -73,5 +74,34 @@ describe('World blocks', () => {
     w.links();
     w.links();
     expect(w.abbau()).toEqual({ type: 'build-fail', reason: 'keine-kiste' });
+  });
+});
+
+describe('goals', () => {
+  it('reads multi-line code headers', () => {
+    const l = parseLevel('# Code: VOR\n# Code:   LINKS\n>.');
+    expect(l.meta['code']).toBe('VOR\n  LINKS');
+  });
+
+  it('checks sammeln / ziel / abliefern', () => {
+    const s = lvl('# Ziel: sammeln\n>z');
+    expect(goalMet(goalOf(s.level), s)).toBe(false);
+    s.vor();
+    s.nimm();
+    expect(goalMet('sammeln', s)).toBe(true);
+
+    const z = lvl('# Ziel: Ziel erreichen\n>*');
+    expect(goalOf(z.level)).toBe('ziel');
+    z.vor();
+    expect(goalMet('ziel', z)).toBe(true);
+
+    const a = lvl('# Ziel: abliefern\n>g*');
+    a.vor();
+    a.nimm();
+    expect(goalMet('abliefern', a)).toBe(false);
+    a.vor();
+    expect(goalMet('abliefern', a)).toBe(false); // still in the bag
+    a.legeAb();
+    expect(goalMet('abliefern', a)).toBe(true);
   });
 });
