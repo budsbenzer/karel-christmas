@@ -1,0 +1,213 @@
+import * as THREE from 'three';
+import type { ItemKind, World } from '../world/world';
+import { vertexColorMaterial } from './geo';
+import { itemGeometry, starGeometry, treeGeometry } from './models';
+import { rng, type TextureSet } from './textures';
+
+export const FLOOR_DEPTH = 1.2;
+export const WALL_H = 0.85;
+export const BLOCK_H = 0.5;
+export const ITEM_SCALE = 1.35;
+
+/** Item slots on a tile so several items don't overlap. */
+const SLOTS: [number, number][] = [
+  [0, 0],
+  [0.22, 0.2],
+  [-0.22, 0.2],
+  [0.22, -0.2],
+  [-0.22, -0.2],
+];
+
+const key = (x: number, y: number) => `${x},${y}`;
+
+/**
+ * The static level geometry (instanced: one mesh per tile type) plus the item meshes,
+ * which move around as the robot picks them up and drops them.
+ */
+export class WorldView {
+  readonly group = new THREE.Group();
+  readonly items = new THREE.Group();
+  private readonly itemMeshes = new Map<string, THREE.Mesh[]>();
+  private readonly star: THREE.Mesh[] = [];
+  private giftVariant = 0;
+
+  constructor(
+    private readonly world: World,
+    private readonly tex: TextureSet,
+  ) {
+    this.group.add(this.items);
+    this.build();
+  }
+
+  /** World-space position of the top surface of tile (x, y). */
+  tilePos(x: number, y: number, h = this.world.heightAt(x, y)): THREE.Vector3 {
+    return new THREE.Vector3(x - (this.world.width - 1) / 2, h * BLOCK_H, y - (this.world.height - 1) / 2);
+  }
+
+  get center(): THREE.Vector3 {
+    return new THREE.Vector3(0, 0, 0);
+  }
+
+  get size(): number {
+    return Math.max(this.world.width, this.world.height);
+  }
+
+  private build(): void {
+    const w = this.world;
+    const r = rng(42);
+    const floors: THREE.Vector3[] = [];
+    const walls: THREE.Vector3[] = [];
+    const trees: THREE.Vector3[] = [];
+    const crates: THREE.Vector3[] = [];
+    for (let y = 0; y < w.height; y++)
+      for (let x = 0; x < w.width; x++) {
+        const t = w.tiles[y][x];
+        const p = this.tilePos(x, y, 0);
+        if (t.kind === 'abgrund') continue;
+        floors.push(p);
+        if (t.kind === 'wand') walls.push(p);
+        if (t.kind === 'baum') trees.push(p);
+        for (let i = 0; i < t.blocks; i++) crates.push(p.clone().setY(i * BLOCK_H + BLOCK_H / 2));
+        if (t.goal) this.addGoal(p);
+      }
+
+    const m = new THREE.Matrix4();
+    const tint = new THREE.Color();
+    const lambert = (map: THREE.Texture) => new THREE.MeshLambertMaterial({ map });
+
+    // Floor: one tall box per tile so the island has earthy sides.
+    const floorGeo = new THREE.BoxGeometry(1, FLOOR_DEPTH, 1).translate(0, -FLOOR_DEPTH / 2, 0);
+    const earth = lambert(this.tex.earth);
+    const floorMesh = new THREE.InstancedMesh(
+      floorGeo,
+      [earth, earth, lambert(this.tex.cobble), new THREE.MeshLambertMaterial({ color: '#3b2c22' }), earth, earth],
+      floors.length,
+    );
+    floors.forEach((p, i) => {
+      floorMesh.setMatrixAt(i, m.makeTranslation(p.x, p.y, p.z));
+      floorMesh.setColorAt(i, tint.setScalar(0.88 + r() * 0.14));
+    });
+    this.group.add(floorMesh);
+
+    // Walls with a snow cap of slightly varying thickness.
+    if (walls.length) {
+      const bricks = lambert(this.tex.bricks);
+      const snowMat = lambert(this.tex.snow);
+      const wallMesh = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(1, WALL_H, 1).translate(0, WALL_H / 2, 0),
+        [bricks, bricks, lambert(this.tex.cobble), bricks, bricks, bricks],
+        walls.length,
+      );
+      const capMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.84, 0.06, 0.84), snowMat, walls.length);
+      walls.forEach((p, i) => {
+        const hScale = 0.92 + r() * 0.16;
+        wallMesh.setMatrixAt(i, m.makeScale(1, hScale, 1).setPosition(p.x, p.y, p.z));
+        wallMesh.setColorAt(i, tint.setScalar(0.85 + r() * 0.2));
+        const capH = 0.6 + r() * 0.8;
+        const capW = 0.85 + r() * 0.2;
+        capMesh.setMatrixAt(
+          i,
+          m.makeScale(capW, capH, capW).setPosition(p.x + (r() - 0.5) * 0.08, WALL_H * hScale + 0.03 * capH - 0.01, p.z + (r() - 0.5) * 0.08),
+        );
+      });
+      this.group.add(wallMesh, capMesh);
+    }
+
+    if (trees.length) {
+      const treeMesh = new THREE.InstancedMesh(treeGeometry(), vertexColorMaterial, trees.length);
+      trees.forEach((p, i) => {
+        const s = 0.85 + r() * 0.3;
+        treeMesh.setMatrixAt(
+          i,
+          m.compose(p, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 6), new THREE.Vector3(s, s, s)),
+        );
+      });
+      this.group.add(treeMesh);
+    }
+
+    if (crates.length) {
+      const crateTop = lambert(this.tex.crate);
+      const crateSide = lambert(this.tex.crateSide);
+      const crateMesh = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(0.96, BLOCK_H, 0.96),
+        [crateSide, crateSide, crateTop, crateTop, crateSide, crateSide],
+        crates.length,
+      );
+      crates.forEach((p, i) => {
+        crateMesh.setMatrixAt(
+          i,
+          m.makeRotationY(Math.floor(r() * 4) * (Math.PI / 2) + (r() - 0.5) * 0.08).setPosition(p.x, p.y, p.z),
+        );
+        crateMesh.setColorAt(i, tint.setScalar(0.85 + r() * 0.2));
+      });
+      this.group.add(crateMesh);
+    }
+
+    // Items.
+    for (let y = 0; y < w.height; y++)
+      for (let x = 0; x < w.width; x++) for (const item of w.tiles[y][x].items) this.putItem(x, y, this.makeItem(item));
+  }
+
+  private addGoal(p: THREE.Vector3): void {
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.3, 0.42, 16).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: '#ffe066', transparent: true, opacity: 0.85 }),
+    );
+    ring.position.set(p.x, p.y + 0.01, p.z);
+    const star = new THREE.Mesh(starGeometry(0.2, 0.09, 0.07), new THREE.MeshLambertMaterial({ color: '#ffd84a', emissive: '#8a6a00', flatShading: true }));
+    star.position.set(p.x, p.y + 0.75, p.z);
+    this.star.push(star);
+    this.group.add(ring, star);
+  }
+
+  makeItem(kind: ItemKind): THREE.Mesh {
+    const mesh = new THREE.Mesh(itemGeometry(kind, this.giftVariant++), vertexColorMaterial);
+    mesh.userData.kind = kind;
+    mesh.scale.setScalar(ITEM_SCALE);
+    mesh.rotation.y = (Math.random() - 0.5) * 0.8;
+    return mesh;
+  }
+
+  /** Where the next item dropped on (x, y) will go. */
+  nextItemPos(x: number, y: number): THREE.Vector3 {
+    const n = this.itemMeshes.get(key(x, y))?.length ?? 0;
+    const [ox, oz] = SLOTS[n % SLOTS.length];
+    return this.tilePos(x, y).add(new THREE.Vector3(ox, 0, oz));
+  }
+
+  putItem(x: number, y: number, mesh: THREE.Mesh, animated = false): void {
+    if (!animated) {
+      this.items.add(mesh);
+      mesh.position.copy(this.nextItemPos(x, y));
+      mesh.scale.setScalar(ITEM_SCALE);
+    }
+    const list = this.itemMeshes.get(key(x, y)) ?? [];
+    list.push(mesh);
+    this.itemMeshes.set(key(x, y), list);
+  }
+
+  takeItem(x: number, y: number): THREE.Mesh | undefined {
+    return this.itemMeshes.get(key(x, y))?.pop();
+  }
+
+  /** Free per-level GPU resources. Shared textures, the vertex-color material and cached item geometries stay. */
+  dispose(): void {
+    this.group.traverse((o) => {
+      if (o instanceof THREE.InstancedMesh) {
+        o.geometry.dispose();
+        o.dispose();
+        for (const m of [o.material].flat()) if (m !== vertexColorMaterial) m.dispose();
+      } else if (o instanceof THREE.Mesh && !o.userData.kind) {
+        o.geometry.dispose();
+        (o.material as THREE.Material).dispose();
+      }
+    });
+  }
+
+  update(now: number): void {
+    for (const s of this.star) {
+      s.rotation.y = now / 700;
+      s.position.y = 0.75 + Math.sin(now / 500) * 0.05;
+    }
+  }
+}

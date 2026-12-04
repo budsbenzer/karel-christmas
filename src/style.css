@@ -1,0 +1,174 @@
+:root {
+  --bg: #f6f1e7;
+  --card: #fffdf8;
+  --ink: #2b2a33;
+  --muted: #7a7684;
+  --accent: #c8283a;
+  --accent-2: #2f8a4e;
+  --line: #e4dccb;
+  font-family: system-ui, 'Segoe UI', Roboto, Ubuntu, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+#app {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  height: 100vh;
+}
+
+#world-pane {
+  position: relative;
+  min-width: 0;
+}
+
+#viewport {
+  position: absolute;
+  inset: 0;
+}
+
+#viewport canvas {
+  display: block;
+  image-rendering: pixelated; /* the "niedrig" preset upscales a half-resolution image */
+}
+
+#hud {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+#hud > div {
+  background: rgba(255, 253, 248, 0.88);
+  border-radius: 10px;
+  padding: 6px 12px;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(40, 30, 60, 0.15);
+}
+
+#bag:empty {
+  display: none;
+}
+
+#side-pane {
+  border-left: 1px solid var(--line);
+  padding: 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  color: var(--accent);
+}
+
+.subtitle {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 14px 12px;
+}
+
+.card h2 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+#perf {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+#perf th {
+  text-align: left;
+  font-weight: normal;
+  color: var(--muted);
+  padding: 2px 8px 2px 0;
+  white-space: nowrap;
+}
+
+#perf td {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+#p-gpu {
+  font-weight: normal !important;
+  font-size: 0.8rem;
+}
+
+#auto-note {
+  margin-top: 6px;
+  font-size: 0.85rem;
+  color: var(--accent-2);
+}
+
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+button {
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #fff;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #fbf3e4;
+}
+
+button.active {
+  background: var(--accent-2);
+  border-color: var(--accent-2);
+  color: #fff;
+}
+
+.check {
+  display: block;
+  margin-top: 8px;
+  font-size: 0.9rem;
+}
+
+.code-preview pre {
+  margin: 0;
+  font-family: ui-monospace, 'DejaVu Sans Mono', Consolas, monospace;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.soon {
+  font-weight: normal;
+  color: var(--muted);
+  font-size: 0.8rem;
+}

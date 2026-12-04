@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Weihnachts-Roboter</title>
+  </head>
+  <body>
+    <div id="app">
+      <main id="world-pane">
+        <div id="viewport"></div>
+        <div id="hud">
+          <div id="level-title"></div>
+          <div id="bag"></div>
+        </div>
+      </main>
+      <aside id="side-pane">
+        <header>
+          <h1>Weihnachts-Roboter</h1>
+          <div class="subtitle">Grafiktest &middot; Meilenstein 1</div>
+        </header>
+
+        <section class="card">
+          <h2>Leistung</h2>
+          <table id="perf">
+            <tr><th>Bilder/s</th><td id="p-fps">–</td></tr>
+            <tr><th>Bildzeit</th><td id="p-ms">–</td></tr>
+            <tr><th>Ruckler (schlechteste 5&nbsp;%)</th><td id="p-worst">–</td></tr>
+            <tr><th>Auflösung</th><td id="p-res">–</td></tr>
+            <tr><th>Draw Calls / Dreiecke</th><td id="p-calls">–</td></tr>
+            <tr><th>Grafikchip</th><td id="p-gpu">–</td></tr>
+          </table>
+          <div id="auto-note"></div>
+        </section>
+
+        <section class="card">
+          <h2>Qualität</h2>
+          <div class="btn-row" id="quality-buttons">
+            <button data-q="niedrig">Niedrig</button>
+            <button data-q="mittel">Mittel</button>
+            <button data-q="hoch">Hoch</button>
+          </div>
+          <label class="check"><input type="checkbox" id="snow" checked /> Schnee</label>
+        </section>
+
+        <section class="card">
+          <h2>Roboter</h2>
+          <div class="btn-row">
+            <button id="btn-auto">Autopilot: an</button>
+            <button id="btn-cheer">Jubel</button>
+            <button id="btn-fall">Absturz testen</button>
+            <button id="btn-camera">Kamera zurücksetzen</button>
+            <button id="btn-follow">Kamera folgt</button>
+          </div>
+        </section>
+
+        <section class="card code-preview">
+          <h2>Programm <span class="soon">(kommt in Meilenstein 2)</span></h2>
+          <pre>WIEDERHOLE IMMER
+  WENN ETWAS AUF BODEN DANN
+    NIMM
+  ENDE
+  WENN FREI VORN DANN
+    VOR
+  SONST
+    LINKS
+  ENDE
+ENDE</pre>
+        </section>
+      </aside>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
