@@ -52,10 +52,19 @@ const SOLUTIONS: Record<string, string> = {
       ${FOLLOW_PATH}
     ENDE
     SOLANGE ETWAS IN TASCHE MACHE LEGE AB ENDE`,
+  '13-labyrinth.txt': `
+    SOLANGE NICHT ZIEL ERREICHT MACHE
+      WENN FREI RECHTS DANN
+        RECHTS
+        VOR
+      SONST
+        WENN FREI VORN DANN VOR SONST LINKS ENDE
+      ENDE
+    ENDE`,
 };
 
 /** Starter code that must NOT solve the level (so the level really teaches something). */
-const NOT_SOLVED_BY_STARTER = ['01-erste-schritte.txt', '03-zuckerstangen.txt', '08-lebkuchen-lotterie.txt', '09-bis-zur-wand.txt', '10-verschneiter-pfad.txt'];
+const NOT_SOLVED_BY_STARTER = ['01-erste-schritte.txt', '03-zuckerstangen.txt', '08-lebkuchen-lotterie.txt', '09-bis-zur-wand.txt', '10-verschneiter-pfad.txt', '13-labyrinth.txt'];
 
 describe('levels', () => {
   const files = readdirSync(dir).filter((f) => f.endsWith('.txt'));

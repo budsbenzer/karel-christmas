@@ -1,0 +1,42 @@
+# Titel: 13. Bonus: Das Labyrinth
+# Ziel: ziel
+# Aufgabe: Ein verschlungenes Labyrinth – und jedes Mal ein anderes! Irgendwo darin leuchtet der Stern. Findet der Roboter den Weg, ohne die Karte zu kennen?
+# Tipp: Der Trick echter Labyrinth-Profis: Halte immer die rechte Hand an der Wand! Ist rechts frei, drehe nach rechts und fahre. Sonst: Ist vorne frei, fahre geradeaus. Sonst drehe nach links.
+# Code: SOLANGE NICHT ZIEL ERREICHT MACHE
+# Code:   -- Rechte Hand an der Wand …
+# Code: ENDE
+###T####S####T###
+#>....#..*......#
+#####.T#T##.###.#
+#...#.......#...#
+#.#.########T.###
+#.#.#...#...#...#
+#.#.#.##T.#.###.#
+#.#...#...#.....#
+#.#####.#########
+#...............#
+####S#######T####
+---
+###T####S####T###
+#>#.......#.....#
+#.T.###.###.###.#
+#.#.#.#......*#.#
+#.#.#.####T####.#
+#.#.........#...#
+#.########T##.#.#
+#.#.......#...#.#
+#.#.####T.#.###.#
+#...#.......#...#
+####S#######T####
+---
+###T####S####T###
+#>....#.........#
+#####.#.#####.T.#
+#...#.#..*#...#.#
+#.#.T.#####.###.#
+#.#...#.....#.#.#
+#.##T##.#####.#.#
+#.#.....#.#...#.#
+#.T##.###.#.#.#.#
+#.....#.....#...#
+####S#######T####
