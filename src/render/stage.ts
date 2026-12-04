@@ -6,6 +6,8 @@ import { FrameStats, quality, type Quality, type QualityName } from './quality';
 import { makeTextures, type TextureSet } from './textures';
 
 const FOG = '#4b4f78';
+/** Initial camera rotation around the vertical axis (positive = counter-clockwise seen from above). */
+const CAMERA_YAW_DEG = -15;
 
 /**
  * Renderer, camera, lights, sky, snow and the frame loop.
@@ -95,7 +97,7 @@ export class Stage {
     const w = this.levelW / 2;
     const h = this.levelH / 2;
     const target = new THREE.Vector3(0, 0, 0.2);
-    const dir = new THREE.Vector3(0, 1, 0.6).normalize();
+    const dir = new THREE.Vector3(0, 1, 0.6).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(CAMERA_YAW_DEG));
     // Level box: walls on top, the island's earthy front edge below.
     const corners = [-w, w].flatMap((x) => [-h, h].flatMap((z) => [1, z > 0 ? -1.2 : 0].map((y) => new THREE.Vector3(x, y, z))));
     const fits = (dist: number) => {
