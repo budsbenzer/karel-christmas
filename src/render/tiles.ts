@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { ItemKind, World } from '../world/world';
 import { vertexColorMaterial } from './geo';
+import { Lanterns, TreeLights, placeLanterns } from './decorations';
 import { itemGeometry, snowmanGeometry, starGeometry, treeGeometry } from './models';
 import { snowCapGeometry } from './snowcaps';
 import { placeTorches, Torches } from './torches';
@@ -32,6 +33,8 @@ export class WorldView {
   private readonly itemMeshes = new Map<string, THREE.Mesh[]>();
   private readonly goals: { x: number; y: number; ring: THREE.Mesh; star: THREE.Mesh; light: THREE.PointLight }[] = [];
   private torches: Torches | null = null;
+  private treeLights: TreeLights | null = null;
+  private lanterns: Lanterns | null = null;
   private giftVariant = 0;
 
   constructor(
@@ -105,19 +108,28 @@ export class WorldView {
       const geo = treeGeometry();
       const treeMesh = new THREE.InstancedMesh(geo.body, vertexColorMaterial, trees.length);
       const glowMesh = new THREE.InstancedMesh(geo.glow, new THREE.MeshBasicMaterial({ vertexColors: true }), trees.length);
+      const mats: THREE.Matrix4[] = [];
       trees.forEach((p, i) => {
         const s = 0.85 + r() * 0.3;
         m.compose(p, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 6), new THREE.Vector3(s, s, s));
         treeMesh.setMatrixAt(i, m);
         glowMesh.setMatrixAt(i, m);
+        mats.push(m.clone());
       });
       this.group.add(treeMesh, glowMesh);
+      this.treeLights = new TreeLights(mats, this.tex.flake);
+      this.group.add(this.treeLights.group);
     }
 
     const spots = placeTorches(w);
     if (spots.length) {
       this.torches = new Torches(spots, (x, y, h) => this.tilePos(x, y, h), WALL_H, this.tex.flake);
       this.group.add(this.torches.group);
+    }
+    const lanternSpots = placeLanterns(w, spots);
+    if (lanternSpots.length) {
+      this.lanterns = new Lanterns(w, lanternSpots, (x, y, h) => this.tilePos(x, y, h), WALL_H, this.tex.flake);
+      this.group.add(this.lanterns.group);
     }
 
     if (snowmen.length) {
@@ -250,6 +262,8 @@ export class WorldView {
   /** Free per-level GPU resources. Shared textures, the vertex-color material and cached item geometries stay. */
   dispose(): void {
     this.torches?.dispose();
+    this.treeLights?.dispose();
+    this.lanterns?.dispose();
     this.group.traverse((o) => {
       if (o instanceof THREE.InstancedMesh) {
         o.geometry.dispose();
@@ -273,5 +287,7 @@ export class WorldView {
       g.light.intensity = 2.4 + Math.sin(now / 500) * 0.5;
     }
     this.torches?.update(now);
+    this.treeLights?.update(now);
+    this.lanterns?.update(now);
   }
 }

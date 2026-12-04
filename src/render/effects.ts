@@ -126,3 +126,117 @@ export class Confetti {
     (this.points.material as THREE.Material).dispose();
   }
 }
+
+/**
+ * Night sky decorations on the inside of the sky dome: a field of stars and a band of northern
+ * lights. The camera looks down steeply, so the band runs below the horizon, around the floating
+ * island, where it shows behind the level from any orbit angle. The aurora is a vertex-colored
+ * ribbon drawn additively (black = invisible); its curtains shimmer by updating colors and heights.
+ */
+export class NightSky {
+  readonly group = new THREE.Group();
+  private readonly aurora: THREE.Mesh;
+  private readonly cols = 240;
+  private readonly rows = [
+    { el: -64, a: 0.0 },
+    { el: -57, a: 1.0 },
+    { el: -44, a: 0.55 },
+    { el: -24, a: 0.0 },
+  ];
+  private readonly green = new THREE.Color('#38f2a0');
+  private readonly violet = new THREE.Color('#9b62ff');
+  private readonly c = new THREE.Color();
+
+  constructor(flake: THREE.Texture) {
+    // Stars.
+    const n = 450;
+    const pos = new Float32Array(n * 3);
+    const col = new Float32Array(n * 3);
+    const v = new THREE.Vector3();
+    for (let i = 0; i < n; i++) {
+      v.randomDirection().multiplyScalar(70);
+      pos.set([v.x, v.y, v.z], i * 3);
+      const b = 0.5 + Math.random() * 0.5;
+      const warm = Math.random() < 0.15;
+      col.set(warm ? [b, b * 0.9, b * 0.75] : [b * 0.85, b * 0.92, b], i * 3);
+    }
+    const sg = new THREE.BufferGeometry();
+    sg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    sg.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const stars = new THREE.Points(
+      sg,
+      new THREE.PointsMaterial({
+        size: 3,
+        sizeAttenuation: false,
+        map: flake,
+        vertexColors: true,
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    );
+    stars.renderOrder = -1;
+
+    // Aurora ribbon: (cols + 1) columns × rows vertices.
+    const R = 74;
+    const vcount = (this.cols + 1) * this.rows.length;
+    const ag = new THREE.BufferGeometry();
+    ag.setAttribute('position', new THREE.BufferAttribute(new Float32Array(vcount * 3), 3));
+    ag.setAttribute('color', new THREE.BufferAttribute(new Float32Array(vcount * 3), 3));
+    const index: number[] = [];
+    const nr = this.rows.length;
+    for (let i = 0; i < this.cols; i++)
+      for (let j = 0; j < nr - 1; j++) {
+        const a = i * nr + j;
+        const b = (i + 1) * nr + j;
+        index.push(a, b, a + 1, b, b + 1, a + 1);
+      }
+    ag.setIndex(index);
+    this.aurora = new THREE.Mesh(
+      ag,
+      new THREE.MeshBasicMaterial({
+        vertexColors: true,
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+      }),
+    );
+    this.aurora.userData.R = R;
+    this.aurora.renderOrder = -1;
+    this.aurora.frustumCulled = false;
+    this.group.add(stars, this.aurora);
+    this.update(0);
+  }
+
+  update(now: number): void {
+    const t = now / 1000;
+    const R = this.aurora.userData.R as number;
+    const pos = this.aurora.geometry.attributes.position as THREE.BufferAttribute;
+    const col = this.aurora.geometry.attributes.color as THREE.BufferAttribute;
+    const nr = this.rows.length;
+    const deg = Math.PI / 180;
+    for (let i = 0; i <= this.cols; i++) {
+      const az = (i / this.cols) * Math.PI * 2;
+      // Slow folds of the curtain and a drifting brightness with fine vertical rays.
+      const lift = 7 * Math.sin(az * 2 + t * 0.12) + 3 * Math.sin(az * 7 - t * 0.27);
+      const sway = 0.02 * Math.sin(az * 5 + t * 0.5);
+      const glow =
+        Math.max(0, 0.55 + 0.45 * Math.sin(az * 3 - t * 0.09) + 0.25 * Math.sin(az * 11 + t * 0.21)) *
+        (0.7 + 0.3 * Math.sin(az * 37 + t * 0.8) * Math.sin(az * 23 - t * 0.6));
+      for (let j = 0; j < nr; j++) {
+        const row = this.rows[j];
+        const el = (row.el + lift * (j / (nr - 1))) * deg;
+        const a = az + sway * j;
+        const k = i * nr + j;
+        pos.setXYZ(k, Math.cos(a) * Math.cos(el) * R, Math.sin(el) * R, Math.sin(a) * Math.cos(el) * R);
+        this.c.lerpColors(this.green, this.violet, j / (nr - 1)).multiplyScalar(row.a * glow * 0.42);
+        col.setXYZ(k, this.c.r, this.c.g, this.c.b);
+      }
+    }
+    pos.needsUpdate = true;
+    col.needsUpdate = true;
+  }
+}

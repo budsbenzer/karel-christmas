@@ -31,6 +31,7 @@ const store = {
 const forced = parseQuality(params.get('q'));
 const stage = new Stage($('viewport'), forced ?? 'mittel');
 const game = new GameView(stage, $('bubble'));
+if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as { game: GameView }).game = game;
 
 // ---- Levels and editor ----
 

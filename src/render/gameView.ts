@@ -5,6 +5,7 @@ import { World } from '../world/world';
 import { easeIn, easeOutBack } from './anim';
 import { Confetti } from './effects';
 import { Robot } from './robot';
+import { Tracks } from './tracks';
 import type { Stage } from './stage';
 import { BLOCK_H, ITEM_SCALE, WorldView } from './tiles';
 
@@ -38,6 +39,7 @@ export class GameView {
   private view!: WorldView;
   readonly robot: Robot;
   private readonly held: THREE.Mesh[] = [];
+  private readonly tracks = new Tracks();
   private bubbleUntil = 0;
   private readonly bubbleAnchor = new THREE.Vector3();
 
@@ -46,10 +48,11 @@ export class GameView {
     private readonly bubbleEl: HTMLElement,
   ) {
     this.robot = new Robot(stage.anim, stage.textures.shadow);
-    stage.scene.add(this.robot.root);
+    stage.scene.add(this.robot.root, this.tracks.mesh);
     stage.onQuality.push((q) => this.view?.setLightBudget(q.torchLights));
     stage.onFrame.push((now) => {
       this.robot.update(now);
+      this.tracks.update(now);
       this.view?.update(now);
       this.updateBubble(now);
     });
@@ -74,6 +77,7 @@ export class GameView {
       this.view.dispose();
     }
     for (const m of this.held.splice(0)) this.robot.holder.remove(m);
+    this.tracks.clear();
     this.level = level;
     this.world = new World(level);
     this.view = new WorldView(this.world, this.stage.textures);
@@ -123,12 +127,18 @@ export class GameView {
   private async play(ev: ActionEvent): Promise<void> {
     const { robot, view } = this;
     switch (ev.type) {
-      case 'move':
-        return robot.driveTo(view.tilePos(ev.to.x, ev.to.y));
+      case 'move': {
+        const to = view.tilePos(ev.to.x, ev.to.y);
+        const ms = 450;
+        this.tracks.addMove(robot.root.position.clone(), to, performance.now(), ms / this.stage.anim.speed);
+        return robot.driveTo(to, ms);
+      }
       case 'turn':
         return robot.turnTo(ev.to);
       case 'bump':
-        return robot.bump();
+        await robot.bump();
+        robot.setSad();
+        return;
       case 'fall':
         return robot.fall(view.tilePos(ev.to.x, ev.to.y, 0).setY(robot.root.position.y));
       case 'pick': {
@@ -174,7 +184,9 @@ export class GameView {
       case 'build-fail':
       case 'nothing-here':
       case 'bag-empty':
-        return robot.headShake();
+        await robot.headShake();
+        robot.setSad();
+        return;
     }
   }
 

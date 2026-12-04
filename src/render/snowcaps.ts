@@ -47,8 +47,41 @@ const smoothstep = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-export function snowCapGeometry(world: World, origin: THREE.Vector3, top: number, seed = 7): THREE.BufferGeometry | null {
-  const isWall = (x: number, y: number) => world.inBounds(x, y) && world.tiles[y][x].kind === 'wand';
+const SEED = 7;
+
+const isWallAt = (world: World, x: number, y: number) => world.inBounds(x, y) && world.tiles[y][x].kind === 'wand';
+
+/**
+ * Height of the snow surface relative to the wall top, at point (u, v) ∈ [0,1]² of wall tile
+ * (tx, ty). Negative where there is no snow. Shared by the mesh and by things standing on walls.
+ */
+export function snowSurface(world: World, tx: number, ty: number, u: number, v: number, seed = SEED): number {
+  const isWall = (x: number, y: number) => isWallAt(world, x, y);
+  // Edges and inner corners that drop off: snow fades out towards them.
+  const open = { n: !isWall(tx, ty - 1), s: !isWall(tx, ty + 1), w: !isWall(tx - 1, ty), e: !isWall(tx + 1, ty) };
+  let d = Infinity;
+  if (open.n) d = Math.min(d, v);
+  if (open.s) d = Math.min(d, 1 - v);
+  if (open.w) d = Math.min(d, u);
+  if (open.e) d = Math.min(d, 1 - u);
+  if (!open.n && !open.w && !isWall(tx - 1, ty - 1)) d = Math.min(d, Math.hypot(u, v));
+  if (!open.n && !open.e && !isWall(tx + 1, ty - 1)) d = Math.min(d, Math.hypot(u - 1, v));
+  if (!open.s && !open.w && !isWall(tx - 1, ty + 1)) d = Math.min(d, Math.hypot(u, v - 1));
+  if (!open.s && !open.e && !isWall(tx + 1, ty + 1)) d = Math.min(d, Math.hypot(u - 1, v - 1));
+
+  const gx = tx + u;
+  const gy = ty + v;
+  const s = (snowField(gx, gy, seed) - 0.45) * 1.3; // > 0 means snow
+  // Wavy falloff towards open edges, so outlines don't run parallel to the wall edge.
+  const wobble = (valueNoise(gx * 4.1 + 3, gy * 4.1 + 11, seed + 3) - 0.5) * 0.22;
+  const fade = smoothstep(0.02, 0.26, d + wobble);
+  // Gradual mound with small bumps on top, instead of a flat pillow.
+  const bumps = 0.7 + 0.6 * valueNoise(gx * 5.3, gy * 5.3, seed + 2);
+  const depth = s > 0 ? MAX_DEPTH * (1 - Math.exp(-s * 6)) * bumps : s;
+  return Math.max(-SINK, depth * fade - SINK * (1 - fade));
+}
+
+export function snowCapGeometry(world: World, origin: THREE.Vector3, top: number, seed = SEED): THREE.BufferGeometry | null {
   const positions: number[] = [];
   const colors: number[] = [];
   const deep = new THREE.Color('#dfe7f1');
@@ -57,40 +90,8 @@ export function snowCapGeometry(world: World, origin: THREE.Vector3, top: number
 
   for (let ty = 0; ty < world.height; ty++)
     for (let tx = 0; tx < world.width; tx++) {
-      if (!isWall(tx, ty)) continue;
-
-      // Edges and inner corners that drop off: snow fades out towards them.
-      const open = { n: !isWall(tx, ty - 1), s: !isWall(tx, ty + 1), w: !isWall(tx - 1, ty), e: !isWall(tx + 1, ty) };
-      const corners: [number, number][] = [];
-      if (!open.n && !open.w && !isWall(tx - 1, ty - 1)) corners.push([0, 0]);
-      if (!open.n && !open.e && !isWall(tx + 1, ty - 1)) corners.push([1, 0]);
-      if (!open.s && !open.w && !isWall(tx - 1, ty + 1)) corners.push([0, 1]);
-      if (!open.s && !open.e && !isWall(tx + 1, ty + 1)) corners.push([1, 1]);
-      const edgeDistance = (u: number, v: number) => {
-        let d = Infinity;
-        if (open.n) d = Math.min(d, v);
-        if (open.s) d = Math.min(d, 1 - v);
-        if (open.w) d = Math.min(d, u);
-        if (open.e) d = Math.min(d, 1 - u);
-        for (const [cu, cv] of corners) d = Math.min(d, Math.hypot(u - cu, v - cv));
-        return d;
-      };
-
-      // Height of the snow surface at grid point (i, j) of this tile.
-      const height = (i: number, j: number) => {
-        const u = i / GRID;
-        const v = j / GRID;
-        const gx = tx + u;
-        const gy = ty + v;
-        const s = (snowField(gx, gy, seed) - 0.45) * 1.3; // > 0 means snow
-        // Wavy falloff towards open edges, so outlines don't run parallel to the wall edge.
-        const wobble = (valueNoise(gx * 4.1 + 3, gy * 4.1 + 11, seed + 3) - 0.5) * 0.22;
-        const fade = smoothstep(0.02, 0.26, edgeDistance(u, v) + wobble);
-        // Gradual mound with small bumps on top, instead of a flat pillow.
-        const bumps = 0.7 + 0.6 * valueNoise(gx * 5.3, gy * 5.3, seed + 2);
-        const depth = s > 0 ? MAX_DEPTH * (1 - Math.exp(-s * 6)) * bumps : s;
-        return Math.max(-SINK, depth * fade - SINK * (1 - fade));
-      };
+      if (!isWallAt(world, tx, ty)) continue;
+      const height = (i: number, j: number) => snowSurface(world, tx, ty, i / GRID, j / GRID, seed);
 
       const h: number[][] = [];
       for (let j = 0; j <= GRID; j++) {

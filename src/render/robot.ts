@@ -33,6 +33,26 @@ function box(w: number, h: number, d: number, color: string, x = 0, y = 0, z = 0
   return part(g, color);
 }
 
+/** Idle time before the robot dozes off. */
+const SLEEP_AFTER = 25_000;
+
+function zTexture(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const g = c.getContext('2d')!;
+  g.font = 'bold 28px system-ui, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.lineWidth = 5;
+  g.strokeStyle = '#1c2550';
+  g.strokeText('Z', 16, 17);
+  g.fillStyle = '#e8f4ff';
+  g.fillText('Z', 16, 17);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export const dirToRotation = (d: Dir) => (-d * Math.PI) / 2;
 
 export class Robot {
@@ -55,6 +75,14 @@ export class Robot {
   private nextBlink = 2000;
   private eyeSquint = 1; // multiplied into eye scale (blink, happy, ouch)
   private moving = false;
+
+  // Mood. Targets are set by events; the face eases towards them every frame.
+  private sad = false;
+  private happyUntil = 0;
+  private lastActive = performance.now();
+  private readonly face = { smile: 0, droop: 0, sleep: 0 };
+  private lastFrame = 0;
+  private readonly zzz: THREE.Sprite[] = [];
 
   constructor(
     private readonly anim: Animator,
@@ -119,7 +147,10 @@ export class Robot {
       this.eyes.push(e);
       this.head.add(e);
     }
-    this.mouth = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.009, 4, 8, Math.PI).rotateZ(Math.PI), eyeMat);
+    // Double-sided, because a negative y scale turns the smile into a frown.
+    const mouthMat = eyeMat.clone();
+    mouthMat.side = THREE.DoubleSide;
+    this.mouth = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.009, 4, 8, Math.PI).rotateZ(Math.PI), mouthMat);
     this.mouth.position.set(0, 0.105, -0.178);
     this.head.add(this.mouth);
 
@@ -158,6 +189,31 @@ export class Robot {
 
     this.lamp.position.set(0, 1.05, -0.15);
     this.root.add(this.lamp);
+
+    // "Zzz" when it falls asleep.
+    const zTex = zTexture();
+    for (let i = 0; i < 3; i++) {
+      const z = new THREE.Sprite(new THREE.SpriteMaterial({ map: zTex, transparent: true, depthWrite: false, fog: false }));
+      z.visible = false;
+      this.zzz.push(z);
+      this.root.add(z);
+    }
+  }
+
+  /** Something happened: wake up. */
+  private poke(): void {
+    this.lastActive = performance.now();
+  }
+
+  /** After a mistake: droopy antenna, sad eyes and a frown, until the next reset. */
+  setSad(): void {
+    this.sad = true;
+    this.poke();
+  }
+
+  private beHappy(ms = 1600): void {
+    this.happyUntil = performance.now() + ms;
+    this.poke();
   }
 
   place(pos: THREE.Vector3, dir: Dir): void {
@@ -171,6 +227,9 @@ export class Robot {
     this.shadow.visible = true;
     this.setArms(0);
     this.eyeSquint = 1;
+    this.sad = false;
+    this.happyUntil = 0;
+    this.poke();
   }
 
   /** Called every frame: idle bob, antenna wobble, blinking. */
@@ -186,7 +245,48 @@ export class Robot {
       if (k < 1) blink = Math.abs(1 - 2 * k) * 0.9 + 0.1;
       else this.nextBlink = now + 2500 + Math.random() * 3000;
     }
-    for (const e of this.eyes) e.scale.y = 1.3 * blink * this.eyeSquint;
+    this.updateFace(now, t, blink);
+  }
+
+  private updateFace(now: number, t: number, blink: number): void {
+    const dt = Math.min(0.1, (now - this.lastFrame) / 1000);
+    this.lastFrame = now;
+    const asleep = now - this.lastActive > SLEEP_AFTER && this.root.visible;
+    const target = {
+      smile: now < this.happyUntil ? 1 : this.sad ? -1 : 0,
+      droop: this.sad ? 1 : 0,
+      sleep: asleep ? 1 : 0,
+    };
+    const f = this.face;
+    const ease = (cur: number, to: number, rate: number) => cur + (to - cur) * Math.min(1, dt * rate);
+    f.smile = ease(f.smile, target.smile, 8);
+    f.droop = ease(f.droop, target.droop, 4);
+    f.sleep = ease(f.sleep, target.sleep, asleep ? 1.2 : 8); // dozes off slowly, wakes up quickly
+
+    // Eyes: happy arches, sad half-closed, closed when asleep.
+    const happy = Math.max(0, f.smile);
+    const open = 1.3 * blink * this.eyeSquint * (1 - 0.45 * happy) * (1 - 0.4 * f.droop) * (1 - 0.88 * f.sleep);
+    for (const e of this.eyes) {
+      e.scale.y = open;
+      e.position.y = 0.175 - 0.015 * f.droop;
+    }
+    // Mouth: big smile, flat, frown; a small "o" while asleep.
+    const sy = f.smile >= 0 ? 0.75 + 0.55 * f.smile : 0.75 + 1.5 * f.smile;
+    this.mouth.scale.set(1 + 0.3 * happy - 0.35 * f.sleep, sy * (1 - f.sleep) + 0.6 * f.sleep, 1);
+    // Antenna droops to the side when sad and sags while asleep; head hangs and nods.
+    this.antenna.rotation.z += f.droop * 1.25 + f.sleep * 0.5;
+    this.antenna.rotation.x += f.droop * 0.3;
+    this.head.rotation.x = -(0.14 * f.droop + f.sleep * (0.22 + 0.06 * Math.sin(t * 1.3)));
+    this.lamp.intensity *= 1 - 0.45 * f.sleep;
+
+    // Zzz rising from the head, one after the other.
+    this.zzz.forEach((z, i) => {
+      const k = (t * 0.35 + i / 3) % 1;
+      z.visible = f.sleep > 0.5;
+      z.position.set(0.18 + 0.12 * k + 0.03 * Math.sin(t * 2 + i), 0.95 + 0.55 * k, 0);
+      z.scale.setScalar((0.1 + 0.14 * k) * f.sleep);
+      z.material.opacity = Math.sin(k * Math.PI) * f.sleep;
+    });
   }
 
   private setArms(k: number, up = false): void {
@@ -200,6 +300,7 @@ export class Robot {
   }
 
   async driveTo(target: THREE.Vector3, ms = 450): Promise<void> {
+    this.poke();
     const from = this.root.position.clone();
     const climb = target.y - from.y;
     this.moving = true;
@@ -219,6 +320,7 @@ export class Robot {
   }
 
   async turnTo(dir: Dir, ms = 300): Promise<void> {
+    this.poke();
     const from = this.root.rotation.y;
     let to = dirToRotation(dir);
     while (to - from > Math.PI) to -= Math.PI * 2;
@@ -231,6 +333,7 @@ export class Robot {
 
   /** Bump against a wall: lurch forward, squint, shake head. */
   async bump(ms = 500): Promise<void> {
+    this.poke();
     this.eyeSquint = 0.35;
     await this.anim.tween(ms * 0.3, (k) => (this.body.position.z = -0.12 * k), easeIn);
     await this.anim.tween(ms * 0.7, (k) => {
@@ -242,6 +345,7 @@ export class Robot {
 
   /** Reach down and take `item` from where it is into the hands. */
   async pick(item: THREE.Object3D, ms = 600): Promise<void> {
+    this.beHappy(ms + 1400);
     const start = new THREE.Vector3();
     item.getWorldPosition(start);
     await this.anim.tween(ms * 0.4, (k) => {
@@ -261,6 +365,7 @@ export class Robot {
 
   /** Put the held `item` down at world position `target`, re-parenting it to `parent`. */
   async drop(item: THREE.Object3D, parent: THREE.Object3D, target: THREE.Vector3, restScale = 1, ms = 600): Promise<void> {
+    this.poke();
     parent.attach(item);
     const from = item.position.clone();
     const local = parent.worldToLocal(target.clone());
@@ -303,7 +408,8 @@ export class Robot {
   /** Happy dance: hop, spin, arms up, smiling eyes. */
   async cheer(): Promise<void> {
     const rot = this.root.rotation.y;
-    this.eyeSquint = 0.45;
+    this.sad = false;
+    this.beHappy(2500);
     await this.anim.tween(900, (k) => {
       this.body.position.y = Math.abs(Math.sin(k * Math.PI * 2)) * 0.25;
       this.root.rotation.y = rot + k * Math.PI * 2;
@@ -311,11 +417,11 @@ export class Robot {
     });
     this.root.rotation.y = rot;
     await this.anim.tween(200, (k) => (this.body.position.y = 0.0 * k), easeOut);
-    this.eyeSquint = 1;
   }
 
   /** "No": shake the head with squinting eyes (nothing to pick up, empty bag, ...). */
   async headShake(ms = 600): Promise<void> {
+    this.poke();
     this.eyeSquint = 0.5;
     await this.anim.tween(ms, (k) => (this.head.rotation.y = Math.sin(k * Math.PI * 4) * 0.35 * (1 - k)), linear);
     this.eyeSquint = 1;
@@ -323,6 +429,7 @@ export class Robot {
 
   /** Reach forward with both arms while `during` runs (building or removing a crate in front). */
   async work(during: (k: number) => void, ms = 650): Promise<void> {
+    this.poke();
     await this.anim.tween(ms, (k) => {
       const reach = Math.sin(Math.min(1, k * 1.3) * Math.PI);
       this.setArms(reach * 0.9);

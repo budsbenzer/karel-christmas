@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Animator } from './anim';
-import { makeSky, Snow } from './effects';
+import { makeSky, NightSky, Snow } from './effects';
 import { FrameStats, quality, type Quality, type QualityName } from './quality';
 import { makeTextures, type TextureSet } from './textures';
 
@@ -46,6 +46,9 @@ export class Stage {
 
     this.textures = makeTextures();
     this.scene.add(makeSky());
+    const night = new NightSky(this.textures.flake);
+    this.scene.add(night.group);
+    this.onFrame.push((now) => night.update(now));
     this.scene.fog = new THREE.Fog(FOG, 20, 60);
     // Dusk: dim bluish sky light and a cool moon from the side; torches and lamps add warm pools.
     this.scene.add(new THREE.HemisphereLight('#7385c0', '#3b2f3a', 0.95));
