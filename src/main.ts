@@ -204,7 +204,7 @@ $('btn-follow').addEventListener('click', () => setFollow(!stage.follow));
 // Sound on/off (remembered).
 function setSound(on: boolean): void {
   game.sound.setEnabled(on);
-  $('btn-sound').textContent = on ? '🔊 Ton' : '🔇 Ton aus';
+  $('btn-sound').textContent = on ? 'Ton an' : 'Ton aus';
   $('btn-sound').classList.toggle('active', !on);
   store.set('ton', on ? '1' : '0');
 }

@@ -69,7 +69,8 @@ describe('levels', () => {
   });
 
   it('every numbered level has a solution', () => {
-    expect(Object.keys(SOLUTIONS).sort()).toEqual(files.filter((f) => /^\d\d-/.test(f) && !f.startsWith('99')).sort());
+    // 9x levels are free play without a task.
+    expect(Object.keys(SOLUTIONS).sort()).toEqual(files.filter((f) => /^\d\d-/.test(f) && !f.startsWith('9')).sort());
   });
 
   it.each(Object.entries(SOLUTIONS))('%s is solvable in every variant', (f, src) => {

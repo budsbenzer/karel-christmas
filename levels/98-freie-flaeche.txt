@@ -1,0 +1,15 @@
+# Titel: Baustelle – freie Fläche
+# Aufgabe: Viel Platz zum Bauen! Mit BAUE stellst du eine Kiste vor dich, mit ABBAU nimmst du sie wieder weg. Der Roboter kann eine Kiste hoch- und wieder heruntersteigen. Baue Treppen, Türme und Mauern!
+# Code: -- Probiere aus: Eine Treppe mit drei Stufen
+# Code: 
+################
+#..............#
+#...z......g...#
+#..............#
+#......l.......#
+#..............#
+#..g........z..#
+#..............#
+#>.....z.......#
+#..............#
+################
