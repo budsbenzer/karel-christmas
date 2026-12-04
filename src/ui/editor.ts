@@ -1,8 +1,39 @@
-import { autocompletion, closeBrackets, snippetCompletion, type Completion, type CompletionContext } from '@codemirror/autocomplete';
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import {
+  acceptCompletion,
+  autocompletion,
+  closeBrackets,
+  closeCompletion,
+  completionStatus,
+  hasNextSnippetField,
+  moveCompletionSelection,
+  nextSnippetField,
+  selectedCompletion,
+  snippetCompletion,
+  type Completion,
+  type CompletionContext,
+} from '@codemirror/autocomplete';
+import {
+  cursorCharLeft,
+  cursorCharRight,
+  cursorGroupBackward,
+  cursorGroupForward,
+  cursorLineDown,
+  cursorLineEnd,
+  cursorLineStart,
+  cursorLineUp,
+  defaultKeymap,
+  deleteCharBackward,
+  deleteCharForward,
+  deleteGroupBackward,
+  deleteGroupForward,
+  history,
+  historyKeymap,
+  indentLess,
+  indentSelection,
+} from '@codemirror/commands';
 import { HighlightStyle, StreamLanguage, indentOnInput, indentUnit, syntaxHighlighting } from '@codemirror/language';
-import { Compartment, EditorState, StateEffect, StateField, type Extension } from '@codemirror/state';
-import { Decoration, EditorView, WidgetType, drawSelection, keymap, lineNumbers, type DecorationSet } from '@codemirror/view';
+import { Compartment, EditorState, Prec, StateEffect, StateField, type Extension } from '@codemirror/state';
+import { Decoration, EditorView, WidgetType, drawSelection, keymap, lineNumbers, type DecorationSet, type Command } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import type { Span } from '../lang/errors';
 import type { Frame } from '../lang/interpreter';
@@ -96,13 +127,32 @@ const BASE_COMPLETIONS: Completion[] = [
   snippetCompletion('ANWEISUNG ${Name}\n\t${}\nENDE', { label: 'ANWEISUNG', type: 'keyword', detail: 'neues Wort', boost: 1 }),
 ];
 
+/** What an option is matched against: the label up to a "…" placeholder, normalized (WIEDERHOLE … MAL → WIEDERHOLE). */
+const matchKey = (label: string) => normalize(label).replace(/\s*….*$/, '');
+const squash = (text: string) => normalize(text).replace(/\s+/g, ' ');
+
+/**
+ * Suggestions that understand multi-word phrases: typing "wiederhole i" offers WIEDERHOLE IMMER
+ * and replaces both words, "wenn frei l" offers FREI LINKS and replaces "frei l".
+ * The longest run of up to three words before the cursor that starts some option wins.
+ */
 function completions(ctx: CompletionContext) {
-  const before = ctx.matchBefore(/[A-Za-zÄÖÜäöüß_][A-Za-z0-9ÄÖÜäöüß_]*/);
-  if (!before && !ctx.explicit) return null;
+  const line = ctx.state.doc.lineAt(ctx.pos);
+  const before = line.text.slice(0, ctx.pos - line.from);
+  if (!/[A-Za-zÄÖÜäöüß_]\s?$/.test(before) && !ctx.explicit) return null;
   const own = [...ctx.state.doc.toString().matchAll(/ANWEISUNG\s+([A-Za-zÄÖÜäöüß_][A-Za-z0-9ÄÖÜäöüß_]*)/gi)].map((m) =>
     word(m[1], 'variable', 'eigene Anweisung'),
   );
-  return { from: before ? before.from : ctx.pos, options: [...BASE_COMPLETIONS, ...own], validFor: /^[A-Za-zÄÖÜäöüß_]*$/ };
+  const all = [...BASE_COMPLETIONS, ...own];
+
+  // Start offsets of the last three words (and the cursor itself, for explicit requests).
+  const starts = [...before.matchAll(/[A-Za-zÄÖÜäöüß_][A-Za-z0-9ÄÖÜäöüß_]*/g)].map((m) => m.index!).slice(-3);
+  for (const start of starts) {
+    const typed = squash(before.slice(start));
+    const options = all.filter((o) => matchKey(o.label).startsWith(typed) || (typed.startsWith(matchKey(o.label)) && typed === matchKey(o.label)));
+    if (options.length) return { from: line.from + start, options, filter: false };
+  }
+  return ctx.explicit ? { from: ctx.pos, options: all, filter: false } : null;
 }
 
 // ---- Execution state decorations ----
@@ -178,6 +228,74 @@ const execField = StateField.define<DecorationSet>({
   provide: (f) => EditorView.decorations.from(f),
 });
 
+// ---- Keys ----
+
+/**
+ * Enter with the suggestion list open: take the suggestion if it completes something
+ * ("wied" → WIEDERHOLE … MAL). If a plain word is already complete ("vor" with VOR selected),
+ * just close the list and fall through to a normal new line. Block templates always expand,
+ * so a fully typed "wiederhole immer" + Enter still gets its body line and ENDE.
+ */
+const enterAccepts: Command = (view) => {
+  if (completionStatus(view.state) !== 'active') return false;
+  const sel = selectedCompletion(view.state);
+  const head = view.state.selection.main.head;
+  const line = view.state.doc.lineAt(head);
+  const before = squash(line.text.slice(0, head - line.from));
+  const isTemplate = !!sel && typeof sel.apply === 'function';
+  // Already typed out in full (also multi-word, e.g. "etwas auf boden")?
+  const key = sel ? matchKey(sel.label) : '';
+  const complete = !!sel && !isTemplate && (before === key || before.endsWith(` ${key}`));
+  if (complete) {
+    closeCompletion(view);
+    return false;
+  }
+  return acceptCompletion(view);
+};
+
+/**
+ * Enter inside a block template's header (e.g. after typing the count in WIEDERHOLE 5 MAL):
+ * jump into the block body instead of breaking the header line.
+ */
+const enterInSnippetHeader: Command = (view) => {
+  if (!hasNextSnippetField(view.state)) return false;
+  const line = view.state.doc.lineAt(view.state.selection.main.head).text;
+  if (!/^\s*(WIEDERHOLE|WENN|SOLANGE|ANWEISUNG)\b/i.test(line)) return false;
+  return nextSnippetField(view);
+};
+
+/** Tab: take a suggestion if the list is open, otherwise move the line to its natural indentation. */
+const tabCommand: Command = (view) => acceptCompletion(view) || indentSelection(view);
+
+/** Up/down move in the suggestion list while it is open, otherwise move the cursor. */
+const orCompletion = (inList: Command, otherwise: Command): Command => (view) => inList(view) || otherwise(view);
+
+const editorKeymap = keymap.of([
+  { key: 'Enter', run: (view) => enterAccepts(view) || enterInSnippetHeader(view) },
+  { key: 'Tab', run: tabCommand },
+  { key: 'Shift-Tab', run: indentLess },
+  { key: 'ArrowDown', run: moveCompletionSelection(true) },
+  { key: 'ArrowUp', run: moveCompletionSelection(false) },
+  { key: 'Escape', run: closeCompletion },
+  // Emacs-style movement and editing.
+  { key: 'Ctrl-f', run: cursorCharRight, preventDefault: true },
+  { key: 'Ctrl-b', run: cursorCharLeft, preventDefault: true },
+  { key: 'Alt-f', run: cursorGroupForward, preventDefault: true },
+  { key: 'Alt-b', run: cursorGroupBackward, preventDefault: true },
+  // Line down/up: C-n/C-p where the browser lets them through (it may keep them for
+  // "new window" / "print"), M-n/M-p as an alternative that always works.
+  { key: 'Ctrl-n', run: orCompletion(moveCompletionSelection(true), cursorLineDown), preventDefault: true },
+  { key: 'Ctrl-p', run: orCompletion(moveCompletionSelection(false), cursorLineUp), preventDefault: true },
+  { key: 'Alt-n', run: orCompletion(moveCompletionSelection(true), cursorLineDown), preventDefault: true },
+  { key: 'Alt-p', run: orCompletion(moveCompletionSelection(false), cursorLineUp), preventDefault: true },
+  { key: 'Ctrl-a', run: cursorLineStart, preventDefault: true },
+  { key: 'Ctrl-e', run: cursorLineEnd, preventDefault: true },
+  { key: 'Ctrl-d', run: deleteCharForward, preventDefault: true },
+  { key: 'Ctrl-h', run: deleteCharBackward, preventDefault: true },
+  { key: 'Alt-d', run: deleteGroupForward, preventDefault: true },
+  { key: 'Ctrl-Alt-h', run: deleteGroupBackward, preventDefault: true },
+]);
+
 // ---- The editor ----
 
 export class CodeEditor {
@@ -194,8 +312,9 @@ export class CodeEditor {
       syntaxHighlighting(highlight),
       indentOnInput(),
       closeBrackets(),
-      autocompletion({ override: [completions], icons: false }),
-      keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap]),
+      autocompletion({ override: [completions], icons: false, defaultKeymap: false }),
+      Prec.high(editorKeymap),
+      keymap.of([...defaultKeymap, ...historyKeymap]),
       execField,
       this.editable.of(EditorView.editable.of(true)),
       EditorView.updateListener.of((u) => {

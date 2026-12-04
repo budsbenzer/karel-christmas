@@ -487,3 +487,14 @@ details summary {
   display: block;
   margin-top: 8px;
 }
+
+/* Autocomplete: tell the kids how to take a suggestion. */
+.cm-tooltip-autocomplete::after {
+  content: 'Enter oder Tab ↹ übernimmt den Vorschlag';
+  display: block;
+  padding: 3px 8px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-family: system-ui, sans-serif;
+  font-size: 0.8em;
+}
