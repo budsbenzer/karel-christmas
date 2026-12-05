@@ -113,9 +113,10 @@ export class Torches {
     this.group.add(handles, this.flames);
   }
 
-  /** Give real lights to the first `n` torches; the others only glow. */
-  setBudget(n: number): void {
+  /** Give real lights to the first `n` torches; the others only glow. Returns the lights in use. */
+  setBudget(n: number): number {
     this.lights.forEach((l, i) => (l.visible = i < n));
+    return Math.min(n, this.lights.length);
   }
 
   update(now: number): void {

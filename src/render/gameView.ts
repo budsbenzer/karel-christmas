@@ -50,8 +50,8 @@ export class GameView {
     private readonly bubbleEl: HTMLElement,
   ) {
     this.robot = new Robot(stage.anim, stage.textures.shadow);
-    stage.scene.add(this.robot.root, this.tracks.mesh);
-    stage.onQuality.push((q) => this.view?.setLightBudget(q.torchLights));
+    stage.scene.add(this.robot.root, this.robot.lamp, this.tracks.mesh, this.beamMesh);
+    stage.onQuality.push(() => this.balanceLights());
     stage.onFrame.push((now) => {
       this.robot.update(now);
       this.tracks.update(now);
@@ -60,10 +60,31 @@ export class GameView {
     });
   }
 
+  /** One prebuilt view per map of the current level; resets only swap or restart them. */
+  private readonly views = new Map<LevelDef, WorldView>();
+
   /** Load a level (a random variant if there are several). */
   load(level: LevelDef | LevelDef[], frameCamera = false): void {
+    if (this.views.size) this.stage.scene.remove(this.view.group);
+    for (const v of this.views.values()) v.dispose();
+    this.views.clear();
     this.variants = Array.isArray(level) ? level : [level];
+    // Build every map now (level load is a natural pause), not in the middle of a teleport.
+    for (const v of this.variants) this.views.set(v, new WorldView(new World(v), this.stage.textures));
+    this.balanceLights();
     this.show(this.pickVariant(), frameCamera);
+    // Compile all maps' shaders up front as well.
+    for (const v of this.views.values()) if (v !== this.view) this.stage.scene.add(v.group);
+    this.stage.renderer.compile(this.stage.scene, this.stage.camera);
+    for (const v of this.views.values()) if (v !== this.view) this.stage.scene.remove(v.group);
+  }
+
+  /** Same number of lights in every map of the level (see WorldView.padLightsTo). */
+  private balanceLights(): void {
+    const views = [...this.views.values()];
+    for (const v of views) v.setLightBudget(this.stage.q.torchLights);
+    const most = Math.max(0, ...views.map((v) => v.lightCount));
+    for (const v of views) v.padLightsTo(most);
   }
 
   private pickVariant(): LevelDef {
@@ -74,17 +95,17 @@ export class GameView {
 
   private show(level: LevelDef, frameCamera: boolean): void {
     this.stage.anim.finishAll();
-    if (this.view) {
-      this.stage.scene.remove(this.view.group);
-      this.view.dispose();
-    }
     for (const m of this.held.splice(0)) this.robot.holder.remove(m);
     this.tracks.clear();
     this.level = level;
     this.world = new World(level);
-    this.view = new WorldView(this.world, this.stage.textures);
-    this.stage.scene.add(this.view.group);
-    this.view.setLightBudget(this.stage.q.torchLights);
+    const view = this.views.get(level)!;
+    view.restart(this.world);
+    if (view !== this.view) {
+      if (this.view?.group.parent) this.stage.scene.remove(this.view.group);
+      this.stage.scene.add(view.group);
+      this.view = view;
+    }
     this.robot.relax();
     this.robot.place(this.view.tilePos(this.world.robot.x, this.world.robot.y), this.world.robot.dir);
     this.hideBubble();
@@ -97,6 +118,71 @@ export class GameView {
     const next = this.variants.length > 1 ? this.pickVariant() : this.level;
     const resized = next.width !== this.level.width || next.height !== this.level.height;
     this.show(next, resized);
+  }
+
+  /**
+   * Reset with a teleport: the robot beams away, the world is put back, and it beams in at
+   * the start, instead of jumping there in one frame.
+   */
+  async resetAnimated(): Promise<void> {
+    if (!this.level) return;
+    const r = this.robot;
+    if (r.root.visible && r.root.position.y > -1) {
+      this.sound.teleport(true);
+      await Promise.all([r.vanish(), this.beam(r.root.position.clone())]);
+    }
+    this.reset();
+    const pos = r.root.position.clone();
+    this.sound.teleport(false);
+    await Promise.all([r.appear(pos, this.world.robot.dir), this.beam(pos)]);
+  }
+
+  /**
+   * The teleport light column, created once and kept in the scene (invisible when unused):
+   * a new mesh or material in the middle of an animation costs a long first frame.
+   */
+  private readonly beamMat = new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    fog: false,
+  });
+  private readonly beamMesh = (() => {
+    const g = new THREE.CylinderGeometry(0.4, 0.4, 2.4, 14, 1, true).translate(0, 1.2, 0);
+    const pos = g.attributes.position;
+    const col = new Float32Array(pos.count * 3);
+    const c = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) {
+      c.set('#8fe6ff').multiplyScalar(1 - pos.getY(i) / 2.4);
+      col.set([c.r, c.g, c.b], i * 3);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const m = new THREE.Mesh(g, this.beamMat);
+    // Always drawn (opacity 0 when idle), so its shader and buffers stay ready on the GPU.
+    m.frustumCulled = false;
+    m.position.y = -100;
+    return m;
+  })();
+
+  /** A column of light at `at` that flares up and fades (drawn additively: black = invisible). */
+  private async beam(at: THREE.Vector3): Promise<void> {
+    const mesh = this.beamMesh;
+    mesh.position.copy(at);
+    await this.stage.anim.tween(
+      520,
+      (k) => {
+        const f = Math.sin(Math.PI * k);
+        this.beamMat.opacity = f;
+        mesh.scale.set(0.3 + 0.7 * f, 0.6 + 0.4 * Math.min(1, k * 2), 0.3 + 0.7 * f);
+        mesh.rotation.y = k * 2;
+      },
+      (k) => k,
+    );
+    this.beamMat.opacity = 0;
+    mesh.position.y = -100;
   }
 
   /** Has the world changed since it was loaded? */

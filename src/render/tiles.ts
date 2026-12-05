@@ -37,8 +37,12 @@ export class WorldView {
   private lanterns: Lanterns | null = null;
   private giftVariant = 0;
 
+  private torchLightsInUse = 0;
+  /** Dark stand-in lights, so that every map of a level has the same number of lights. */
+  private readonly padLights: THREE.PointLight[] = [];
+
   constructor(
-    private readonly world: World,
+    private world: World,
     private readonly tex: TextureSet,
   ) {
     this.group.add(this.items);
@@ -256,7 +260,41 @@ export class WorldView {
 
   /** How many torches get a real light (quality preset); the rest only glow. */
   setLightBudget(n: number): void {
-    this.torches?.setBudget(n);
+    this.torchLightsInUse = this.torches?.setBudget(n) ?? 0;
+  }
+
+  /** Point lights this view uses (torches within the budget and goal stars), without padding. */
+  get lightCount(): number {
+    return this.torchLightsInUse + this.goals.length;
+  }
+
+  /**
+   * Add dark lights up to `total`. three.js compiles shaders for a fixed number of lights;
+   * swapping in a map with a different count would recompile everything (a stutter).
+   */
+  padLightsTo(total: number): void {
+    const need = Math.max(0, total - this.lightCount);
+    while (this.padLights.length < need) {
+      const l = new THREE.PointLight('#000000', 0, 1);
+      l.position.set(0, -50, 0);
+      this.padLights.push(l);
+      this.group.add(l);
+    }
+    this.padLights.forEach((l, i) => (l.visible = i < need));
+  }
+
+  /**
+   * Back to the start of the level with a fresh `world` for the same map: items and crates are
+   * put back in place, the static geometry stays (rebuilding it takes many milliseconds).
+   */
+  restart(world: World): void {
+    this.world = world;
+    for (const m of [...this.items.children]) this.items.remove(m);
+    this.itemMeshes.clear();
+    this.giftVariant = 0;
+    for (let y = 0; y < world.height; y++)
+      for (let x = 0; x < world.width; x++) for (const item of world.tiles[y][x].items) this.putItem(x, y, this.makeItem(item));
+    this.syncCrates();
   }
 
   /** Free per-level GPU resources. Shared textures, the vertex-color material and cached item geometries stay. */

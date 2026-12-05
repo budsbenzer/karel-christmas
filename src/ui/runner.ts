@@ -33,6 +33,8 @@ export class Runner {
   private interp: Interpreter | null = null;
   private driving = false;
   private inflight: Promise<void> | null = null;
+  /** The robot is beaming back to the start; ignore Start/Step meanwhile. */
+  private teleporting = false;
 
   constructor(
     private readonly game: GameView,
@@ -64,7 +66,7 @@ export class Runner {
       return false;
     }
     await this.inflight;
-    if (this.game.dirty) this.game.reset();
+    if (this.game.dirty) await this.teleport();
     this.interp = new Interpreter(program, this.game.world);
     this.gen = this.interp.run();
     this.ev.onMessage('Los geht’s!', 'info');
@@ -75,7 +77,7 @@ export class Runner {
 
   /** ▶ Start, or continue after a pause. */
   async start(): Promise<void> {
-    if (this.state === 'laeuft') return;
+    if (this.state === 'laeuft' || this.teleporting) return;
     if (this.state !== 'pause' && !(await this.prepare())) return;
     this.setState('laeuft');
     void this.drive();
@@ -87,7 +89,7 @@ export class Runner {
 
   /** ⏭ One step: starts a run paused if none is active. */
   async step(): Promise<void> {
-    if (this.driving || this.inflight) return;
+    if (this.driving || this.inflight || this.teleporting) return;
     if (!this.active) {
       if (!(await this.prepare())) return;
       this.setState('pause');
@@ -108,16 +110,28 @@ export class Runner {
     this.setState('bereit');
   }
 
-  /** ↺ Abort and put everything back to the level start. */
-  async reset(): Promise<void> {
+  /**
+   * ↺ Abort and beam the robot back to the level start. With `teleport = false` this only
+   * stops the run (the caller is about to load another level).
+   */
+  async reset(teleport = true): Promise<void> {
     this.gen?.return('stop');
     this.gen = null;
     await this.inflight;
-    this.game.reset();
     this.editor.clearExec();
     this.ev.onMessage('', 'info');
     this.ev.onStep(0);
     this.setState('bereit');
+    if (teleport && !this.teleporting) await this.teleport();
+  }
+
+  private async teleport(): Promise<void> {
+    this.teleporting = true;
+    try {
+      await this.game.resetAnimated();
+    } finally {
+      this.teleporting = false;
+    }
   }
 
   private async drive(): Promise<void> {

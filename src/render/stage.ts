@@ -33,6 +33,8 @@ export class Stage {
   /** When set, the camera pans along with this object (orbit/zoom still work). */
   follow: THREE.Object3D | null = null;
   private readonly followLast = new THREE.Vector3();
+  /** Camera distance the wheel zoom glides towards (0 = not zooming). */
+  private zoomGoal = 0;
   private levelW = 10;
   private levelH = 10;
   /** Debug: ?zoom=2 frames the camera closer. */
@@ -60,7 +62,11 @@ export class Stage {
     this.scene.add(this.snow.points);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    this.controls.enableDamping = false;
+    // Slight inertia: rotating and panning glide out after letting go (factor set per frame).
+    this.controls.enableDamping = true;
+    // Wheel zoom is done here instead, so it glides too.
+    this.controls.enableZoom = false;
+    this.renderer.domElement.addEventListener('wheel', (e) => this.onWheel(e), { passive: false });
     this.controls.minPolarAngle = 0.25;
     this.controls.maxPolarAngle = 1.25;
     this.controls.screenSpacePanning = false;
@@ -97,6 +103,7 @@ export class Stage {
 
   /** Closest camera distance (along a fixed viewing angle) at which the whole level fits on screen. */
   resetCamera(): void {
+    this.stopMotion();
     const w = this.levelW / 2;
     const h = this.levelH / 2;
     const target = new THREE.Vector3(0, 0, 0.2);
@@ -129,6 +136,38 @@ export class Stage {
     this.scene.fog = new THREE.Fog(FOG, dist * 1.5, dist * 3.5);
   }
 
+  /** Drop any leftover glide (before the camera is placed directly). */
+  private stopMotion(): void {
+    this.zoomGoal = 0;
+    this.controls.enableDamping = false;
+    this.controls.update(); // without damping, update() applies and clears pending motion
+    this.controls.enableDamping = true;
+  }
+
+  private onWheel(e: WheelEvent): void {
+    e.preventDefault();
+    // Pixels, lines or pages; touchpad pinch arrives as small ctrl+wheel deltas.
+    const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+    const c = this.controls;
+    const from = this.zoomGoal || this.camera.position.distanceTo(c.target);
+    this.zoomGoal = THREE.MathUtils.clamp(from * Math.pow(1.0012, THREE.MathUtils.clamp(dy, -300, 300)), c.minDistance, c.maxDistance);
+  }
+
+  /** Per-frame camera smoothing, independent of the frame rate. */
+  private updateCamera(dt: number): void {
+    const k = (perFrameAt60: number) => 1 - Math.pow(1 - perFrameAt60, dt * 60);
+    const c = this.controls;
+    if (this.zoomGoal) {
+      const off = this.camera.position.clone().sub(c.target);
+      const cur = off.length();
+      const next = cur + (this.zoomGoal - cur) * k(0.16);
+      this.camera.position.copy(c.target).addScaledVector(off.normalize(), next);
+      if (Math.abs(this.zoomGoal - next) < 0.002) this.zoomGoal = 0;
+    }
+    c.dampingFactor = k(0.1);
+    c.update();
+  }
+
   startFollow(obj: THREE.Object3D | null): void {
     this.follow = obj;
     if (!obj) return;
@@ -139,12 +178,14 @@ export class Stage {
     this.controls.update();
   }
 
-  private updateFollow(): void {
+  /** Pan along with the followed object, easing after it so jumps (teleports) become glides. */
+  private updateFollow(dt: number): void {
     if (!this.follow) return;
     const p = this.follow.getWorldPosition(new THREE.Vector3());
     if (p.y < -2) return; // don't chase the robot into the abyss
-    const d = p.clone().sub(this.followLast);
-    this.followLast.copy(p);
+    const next = this.followLast.clone().lerp(p, 1 - Math.pow(1 - 0.12, dt * 60));
+    const d = next.clone().sub(this.followLast);
+    this.followLast.copy(next);
     this.camera.position.add(d);
     this.controls.target.add(d);
   }
@@ -168,7 +209,8 @@ export class Stage {
 
     this.anim.tick(now);
     for (const f of [...this.onFrame]) f(now, dt); // copy: callbacks may remove themselves
-    this.updateFollow();
+    this.updateFollow(dt);
+    this.updateCamera(dt);
     this.snow.update(dt, now);
     this.renderer.render(this.scene, this.camera);
   };

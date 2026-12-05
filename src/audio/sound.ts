@@ -181,6 +181,17 @@ export class Sound {
     this.tone({ freq: 330, to: 260, dur: 0.25, vol: 0.1, type: 'triangle' });
   }
 
+  /** Beam out (`up`) or in: a shimmering sweep with a fast tremolo. */
+  teleport(up: boolean): void {
+    const dur = Math.max(0.15, 0.4 / this.speed);
+    for (let i = 0; i < 6; i++) {
+      const k = i / 5;
+      const f = up ? 500 * Math.pow(3.2, k) : 1600 / Math.pow(3.2, k);
+      this.tone({ freq: f, to: f * (up ? 1.25 : 0.8), at: k * dur * 0.8, dur: dur * 0.35, vol: 0.06, type: 'sine' });
+    }
+    this.noise({ dur, freq: up ? 2500 : 6000, to: up ? 6000 : 2500, q: 4, vol: 0.05 });
+  }
+
   start(): void {
     this.tone({ freq: N.C5, dur: 0.12, vol: 0.08, type: 'triangle' });
     this.tone({ freq: N.G5, at: 0.09, dur: 0.18, vol: 0.08, type: 'triangle' });

@@ -52,7 +52,7 @@ const select = $<HTMLSelectElement>('level-select');
 LEVELS.forEach((l, i) => select.add(new Option(l.def.title, String(i))));
 
 async function loadLevel(i: number): Promise<void> {
-  await runner.reset();
+  await runner.reset(false);
   levelIndex = i;
   select.value = String(i);
   store.set('level', level().id);

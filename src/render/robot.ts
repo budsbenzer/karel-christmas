@@ -69,8 +69,14 @@ export class Robot {
   /** Carried items are parented here, in front of the hands. */
   readonly holder = new THREE.Group();
 
-  /** The robot's own lamp: a cool light that pulses gently. */
-  private readonly lamp = new THREE.PointLight('#cfeeff', 3.2, 4.5, 1.3);
+  /**
+   * The robot's own lamp: a cool light that pulses gently. It lives in the scene, not in the
+   * robot, and follows it every frame: hiding a light would change the scene's light count,
+   * which makes three.js recompile every lit shader (a visible stutter). It fades instead.
+   */
+  readonly lamp = new THREE.PointLight('#cfeeff', 3.2, 4.5, 1.3);
+  private readonly lampOffset = new THREE.Vector3(0, 1.05, -0.15);
+  private lampFade = 1;
 
   private nextBlink = 2000;
   private eyeSquint = 1; // multiplied into eye scale (blink, happy, ouch)
@@ -187,8 +193,6 @@ export class Robot {
     this.shadow.position.y = 0.01;
     this.root.add(this.shadow);
 
-    this.lamp.position.set(0, 1.05, -0.15);
-    this.root.add(this.lamp);
 
     // "Zzz" when it falls asleep.
     const zTex = zTexture();
@@ -277,7 +281,12 @@ export class Robot {
     this.antenna.rotation.z += f.droop * 1.25 + f.sleep * 0.5;
     this.antenna.rotation.x += f.droop * 0.3;
     this.head.rotation.x = -(0.14 * f.droop + f.sleep * (0.22 + 0.06 * Math.sin(t * 1.3)));
-    this.lamp.intensity *= 1 - 0.45 * f.sleep;
+    // The lamp follows the robot and dims with it (beaming away, falling).
+    const shown = this.root.visible ? Math.min(1, this.root.scale.x) : 0;
+    this.lampFade = ease(this.lampFade, shown, 12);
+    this.root.updateMatrixWorld();
+    this.lamp.position.copy(this.lampOffset).applyMatrix4(this.root.matrixWorld);
+    this.lamp.intensity *= (1 - 0.45 * f.sleep) * this.lampFade;
 
     // Zzz rising from the head, one after the other.
     this.zzz.forEach((z, i) => {
@@ -402,7 +411,27 @@ export class Robot {
   /** Beam in at a spot (after a reset). */
   async appear(pos: THREE.Vector3, dir: Dir): Promise<void> {
     this.place(pos, dir);
-    await this.anim.tween(500, (k) => this.root.scale.setScalar(Math.max(0.01, k)), easeOutBack);
+    this.root.scale.set(0.01, 2.6, 0.01); // no full-size frame before the tween starts
+    // The mirror image of vanish(): thin and tall, then pops into shape.
+    await this.anim.tween(450, (k) => {
+      const w = Math.max(0.01, easeOutBack(k));
+      this.root.scale.set(w, 1 + (1 - k) * 1.6, w);
+    }, linear);
+    this.root.scale.setScalar(1);
+  }
+
+  /** Beam away: stretch up thin and shrink to nothing. */
+  async vanish(): Promise<void> {
+    this.poke();
+    await this.anim.tween(
+      380,
+      (k) => {
+        this.root.scale.set(1 - k, 1 + k * 1.6, 1 - k).max(new THREE.Vector3(0.01, 0.01, 0.01));
+        this.root.rotation.y += 0.25 * k;
+      },
+      easeIn,
+    );
+    this.root.visible = false;
   }
 
   /** Happy dance: hop, spin, arms up, smiling eyes. */
