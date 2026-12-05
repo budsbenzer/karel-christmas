@@ -105,21 +105,29 @@ export class Stage {
     this.resetCamera();
   }
 
-  /** Closest camera distance (along a fixed viewing angle) at which the whole level fits on screen. */
-  resetCamera(): void {
-    this.stopMotion();
+  /**
+   * When set (phones), a change of the canvas size keeps the picture framed the same: the
+   * camera moves closer or farther at once, so the level never gets cropped or shrinks.
+   */
+  keepFramed = false;
+
+  /** Closest camera distance (along a fixed viewing angle) at which the whole level fits, for an aspect ratio. */
+  private fitDistance(aspect: number): number {
     const w = this.levelW / 2;
     const h = this.levelH / 2;
     const target = new THREE.Vector3(0, 0, 0.2);
     const dir = new THREE.Vector3(0, 1, 0.6).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(CAMERA_YAW_DEG));
+    const cam = this.camera.clone();
+    cam.aspect = aspect;
+    cam.updateProjectionMatrix();
     // Level box: walls on top, the island's earthy front edge below.
     const corners = [-w, w].flatMap((x) => [-h, h].flatMap((z) => [1, z > 0 ? -1.2 : 0].map((y) => new THREE.Vector3(x, y, z))));
     const fits = (dist: number) => {
-      this.camera.position.copy(target).addScaledVector(dir, dist);
-      this.camera.lookAt(target);
-      this.camera.updateMatrixWorld();
+      cam.position.copy(target).addScaledVector(dir, dist);
+      cam.lookAt(target);
+      cam.updateMatrixWorld();
       return corners.every((c) => {
-        const p = c.clone().project(this.camera);
+        const p = c.clone().project(cam);
         return Math.abs(p.x) < 0.94 && Math.abs(p.y) < 0.88 && p.z < 1;
       });
     };
@@ -130,6 +138,15 @@ export class Stage {
       if (fits(mid)) hi = mid;
       else lo = mid;
     }
+    return hi;
+  }
+
+  /** Frame the whole level from the default angle. */
+  resetCamera(): void {
+    this.stopMotion();
+    const target = new THREE.Vector3(0, 0, 0.2);
+    const dir = new THREE.Vector3(0, 1, 0.6).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(CAMERA_YAW_DEG));
+    const hi = this.fitDistance(this.camera.aspect);
     const dist = hi / this.zoom;
     this.camera.position.copy(target).addScaledVector(dir, dist);
     this.controls.target.copy(target);
@@ -199,8 +216,25 @@ export class Stage {
     const h = this.container.clientHeight;
     if (!w || !h) return;
     this.renderer.setSize(w, h);
+    const before = this.camera.aspect;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    if (this.keepFramed && Math.abs(before - this.camera.aspect) > 1e-3) this.keepFraming(before);
+  }
+
+  /** After the aspect ratio changed: scale the camera distance so the level is framed as before. */
+  private keepFraming(oldAspect: number): void {
+    const r = this.fitDistance(this.camera.aspect) / this.fitDistance(oldAspect);
+    const c = this.controls;
+    c.minDistance *= r;
+    c.maxDistance *= r;
+    const off = this.camera.position.clone().sub(c.target);
+    this.camera.position.copy(c.target).addScaledVector(off, r);
+    if (this.zoomGoal) this.zoomGoal *= r;
+    if (this.scene.fog instanceof THREE.Fog) {
+      this.scene.fog.near *= r;
+      this.scene.fog.far *= r;
+    }
   }
 
   private frame = (now: number): void => {

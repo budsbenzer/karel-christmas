@@ -43,13 +43,9 @@ game.load(level().variants, true);
 
 const editor = new CodeEditor($('editor'), '', (code) => store.set(`code:${level().id}`, code));
 
-// Phones: stacked or slim layout, view switch, command bar, on-screen keyboard.
-// After the panes change size, frame the level again (two frames: the canvas resizes first).
-let reframe = 0;
-const mobile = new Mobile(editor, store, () => {
-  cancelAnimationFrame(reframe);
-  reframe = requestAnimationFrame(() => (reframe = requestAnimationFrame(() => stage.resetCamera())));
-});
+// Phones: stacked or slim layout, view switch, command bar, on-screen keyboard. The 3D view
+// changes size a lot there (keyboard, view switch, Safari's toolbar): keep the level framed.
+const mobile = new Mobile(editor, store, () => (stage.keepFramed = 'layout' in document.body.dataset));
 
 const BAG_NAMES = { zuckerstange: 'Zuckerstange', lebkuchen: 'Lebkuchen', geschenk: 'Geschenk' };
 function updateHud(): void {
