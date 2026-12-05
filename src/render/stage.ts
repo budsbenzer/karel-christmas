@@ -67,6 +67,10 @@ export class Stage {
     // Wheel zoom is done here instead, so it glides too.
     this.controls.enableZoom = false;
     this.renderer.domElement.addEventListener('wheel', (e) => this.onWheel(e), { passive: false });
+    // Two-finger pinch on touch screens: let OrbitControls dolly for touch input only (the
+    // container sees the pointer before the canvas, so this is set before the controls react).
+    container.addEventListener('pointerdown', (e) => (this.controls.enableZoom = e.pointerType === 'touch'), { capture: true });
+    container.addEventListener('wheel', () => (this.controls.enableZoom = false), { capture: true });
     this.controls.minPolarAngle = 0.25;
     this.controls.maxPolarAngle = 1.25;
     this.controls.screenSpacePanning = false;

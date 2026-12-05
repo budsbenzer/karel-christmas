@@ -20,6 +20,14 @@ the laptop and open it directly in the browser; no internet or server is needed.
 URL options: `?level=03-zuckerstangen` opens a level, `?q=niedrig|mittel|hoch` forces a quality
 preset, `?debug` exposes the game object in the browser console.
 
+## Phones
+
+Laptops and tablets get the side-by-side layout. On phones (`src/ui/mobile.ts`) the world sits
+above the program in portrait and beside a slimmer program pane in landscape. A switch shows the
+world, both, or only the code. A command bar lets kids build programs by tapping, without the
+on-screen keyboard. While the keyboard is open, the app shrinks to the visible area and the world
+becomes a strip. Start brings the world back.
+
 ## Hosting on GitHub Pages
 
 The workflow in `.github/workflows/pages.yml` builds, tests and publishes the game on every push

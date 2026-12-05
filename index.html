@@ -2,7 +2,7 @@
 <html lang="de">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
     <title>Weihnachts-Roboter</title>
   </head>
   <body>
@@ -37,6 +37,11 @@
           <div class="header-row">
             <select id="level-select" aria-label="Level"></select>
             <button id="btn-big" title="Große Schrift für den Beamer">A+</button>
+            <div id="view-switch" class="segmented" role="group" aria-label="Ansicht">
+              <button data-view="welt" title="Nur die Welt zeigen">Welt</button>
+              <button data-view="beides" title="Welt und Programm">Beides</button>
+              <button data-view="code" title="Nur das Programm zeigen">Code</button>
+            </div>
           </div>
         </header>
 
@@ -49,15 +54,24 @@
 
         <div id="editor"></div>
 
+        <div id="keybar" aria-label="Befehle antippen">
+          <div id="keybar-scroll"></div>
+          <div id="keybar-fixed">
+            <button data-act="undo" title="Rückgängig">↶</button>
+            <button data-act="delete" title="Zeile löschen">✕</button>
+            <button data-act="done" title="Tastatur schließen">⌨︎↓</button>
+          </div>
+        </div>
+
         <div id="status" hidden></div>
 
         <div id="controls">
           <div class="btn-row">
-            <button id="btn-start" class="primary" title="Programm starten (Strg+Enter)">▶ Start</button>
-            <button id="btn-pause" title="Anhalten, mit Start geht es weiter">⏸ Pause</button>
-            <button id="btn-step" title="Einen Schritt ausführen">⏭ Schritt</button>
-            <button id="btn-stop" title="Programm abbrechen">⏹ Stopp</button>
-            <button id="btn-reset" title="Alles auf Anfang">↺ Neu</button>
+            <button id="btn-start" class="primary" title="Programm starten (Strg+Enter)">▶<span class="lbl"> Start</span></button>
+            <button id="btn-pause" title="Anhalten, mit Start geht es weiter">⏸<span class="lbl"> Pause</span></button>
+            <button id="btn-step" title="Einen Schritt ausführen">⏭<span class="lbl"> Schritt</span></button>
+            <button id="btn-stop" title="Programm abbrechen">⏹<span class="lbl"> Stopp</span></button>
+            <button id="btn-reset" title="Alles auf Anfang">↺<span class="lbl"> Neu</span></button>
           </div>
           <div class="speed-row">
             <label for="speed">Tempo</label>

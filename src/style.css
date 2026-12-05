@@ -254,8 +254,10 @@ button.link {
   font-size: 0.9em;
 }
 
-button.link:hover:not(:disabled) {
-  background: none;
+@media (hover: hover) {
+  button.link:hover:not(:disabled) {
+    background: none;
+  }
 }
 
 #task .tip {
@@ -397,8 +399,11 @@ button {
   cursor: pointer;
 }
 
-button:hover:not(:disabled) {
-  background: #fbf3e4;
+/* Only where there is a real mouse: on touch screens a tapped button would keep its hover color. */
+@media (hover: hover) {
+  button:hover:not(:disabled) {
+    background: #fbf3e4;
+  }
 }
 
 button:disabled {
@@ -413,8 +418,10 @@ button.primary {
   font-weight: 600;
 }
 
-button.primary:hover:not(:disabled) {
-  background: #267341;
+@media (hover: hover) {
+  button.primary:hover:not(:disabled) {
+    background: #267341;
+  }
 }
 
 button.active {
@@ -497,4 +504,285 @@ details summary {
   color: var(--muted);
   font-family: system-ui, sans-serif;
   font-size: 0.8em;
+}
+
+/* ---- Phones (src/ui/mobile.ts sets body[data-layout]; laptops and tablets never get it) ---- */
+
+#view-switch,
+#keybar {
+  display: none;
+}
+
+body[data-layout] {
+  /* No projector mode on a phone; 16px code also stops iOS from zooming in on focus. */
+  --code-size: 16px;
+  --ui-size: 15px;
+}
+
+body[data-layout] #app {
+  position: fixed;
+  left: 0;
+  right: 0;
+  /* The visible part of the screen: shrinks when the on-screen keyboard opens. */
+  top: var(--app-top, 0px);
+  height: var(--app-h, 100dvh);
+}
+
+body[data-layout] button,
+body[data-layout] select {
+  touch-action: manipulation; /* no double-tap zoom on buttons */
+}
+
+body[data-layout] header h1,
+body[data-layout] #btn-big,
+body[data-layout] #palette,
+body[data-layout] #level-title {
+  display: none;
+}
+
+body[data-layout] #side-pane {
+  padding: 8px;
+  gap: 6px;
+}
+
+body[data-layout] #level-select {
+  min-width: 0;
+  font-size: 16px;
+}
+
+body[data-layout] #view-switch {
+  display: flex;
+}
+
+.segmented button {
+  border-radius: 0;
+  margin-left: -1px;
+  padding: 5px 9px;
+}
+.segmented button:first-child {
+  border-radius: 8px 0 0 8px;
+  margin-left: 0;
+}
+.segmented button:last-child {
+  border-radius: 0 8px 8px 0;
+}
+
+/* Task: two lines, tap to read all of it (and the tip). */
+body[data-layout] #task {
+  padding: 6px 10px;
+  cursor: pointer;
+}
+body[data-layout] #task:not(.open) #task-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+body[data-layout] #task:not(.open) > :not(#task-text) {
+  display: none;
+}
+
+body[data-layout] #editor {
+  flex: 1 1 0;
+  min-height: 96px;
+}
+
+/* Show where a tap on the command bar will insert, even without the keyboard. */
+body[data-layout] #editor .cm-cursor {
+  display: block;
+}
+body[data-run='laeuft'] #editor .cm-cursor,
+body[data-run='pause'] #editor .cm-cursor {
+  display: none !important;
+}
+
+/* Command bar: scrolls sideways, undo/delete/close-keyboard stay put. */
+body[data-layout] #keybar {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+body[data-run='laeuft'] #keybar,
+body[data-run='pause'] #keybar {
+  display: none;
+}
+#keybar-scroll {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+#keybar-scroll::-webkit-scrollbar {
+  display: none;
+}
+#keybar-fixed {
+  display: flex;
+  gap: 5px;
+}
+#keybar button {
+  flex: none;
+  min-height: 40px;
+  padding: 4px 10px;
+  white-space: nowrap;
+  font-family: ui-monospace, 'DejaVu Sans Mono', Consolas, monospace;
+  font-size: 0.85em;
+  font-weight: 600;
+}
+#keybar .key-cmd {
+  color: #1f6fb2;
+}
+#keybar .key-block {
+  color: #8a3fb0;
+}
+#keybar .key-word {
+  color: var(--accent-2);
+}
+#keybar-fixed button {
+  min-width: 40px;
+  padding: 4px 6px;
+}
+/* "Close keyboard" only while it is open. */
+body:not([data-tastatur]) #keybar [data-act='done'] {
+  display: none;
+}
+
+body[data-layout] #status {
+  padding: 5px 10px;
+  font-size: 0.9em;
+}
+
+/* Controls in one row: icon buttons and the speed slider. */
+body[data-layout] #controls {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+body[data-layout] #controls .btn-row {
+  flex-wrap: nowrap;
+  gap: 5px;
+}
+body[data-layout] #controls button {
+  min-width: 42px;
+  min-height: 42px;
+  padding: 4px 8px;
+}
+body[data-layout] #controls button:not(#btn-start) .lbl {
+  display: none;
+}
+body[data-layout] .speed-row {
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+  font-size: 0.85em;
+}
+body[data-layout] .speed-row label {
+  display: none;
+}
+body[data-layout] .speed-row input {
+  min-width: 0;
+}
+
+/* The world: smaller HUD, buttons and win card. */
+body[data-layout] #hud {
+  top: 6px;
+  left: 6px;
+  right: 6px;
+  font-size: 0.85em;
+}
+body[data-layout] #hud > div {
+  padding: 3px 9px;
+}
+body[data-layout] #camera-buttons {
+  left: 6px;
+  bottom: 6px;
+  gap: 4px;
+}
+body[data-layout] #camera-buttons button {
+  padding: 4px 8px;
+  font-size: 0.8em;
+}
+body[data-layout] #overlay {
+  padding: 8px;
+}
+body[data-layout] .overlay-card {
+  padding: 10px 16px;
+  max-width: 100%;
+}
+body[data-layout] .overlay-card h2 {
+  font-size: 1.4rem;
+  margin-bottom: 4px;
+}
+body[data-layout] .overlay-card .btn-row {
+  margin-top: 10px;
+}
+
+/* View "Welt": only the world and the controls. */
+body[data-layout][data-view='welt'] #task,
+body[data-layout][data-view='welt'] #editor,
+body[data-layout][data-view='welt'] #keybar,
+body[data-layout][data-view='welt'] #tech {
+  display: none;
+}
+/* View "Code" and open keyboard: hide the world (stays rendered at zero size). */
+body[data-layout][data-view='code'] #world-pane {
+  visibility: hidden;
+}
+/* While typing: just the program and the command bar. */
+body[data-tastatur] header,
+body[data-tastatur] #task,
+body[data-tastatur] #controls,
+body[data-tastatur] #status,
+body[data-tastatur] #tech,
+body[data-tastatur] #hud,
+body[data-tastatur] #camera-buttons {
+  display: none;
+}
+
+/* Portrait: world above, program below. */
+body[data-layout='stapel'] #app {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 40% minmax(0, 1fr);
+}
+body[data-layout='stapel'][data-run='laeuft'] #app,
+body[data-layout='stapel'][data-run='pause'] #app,
+body[data-layout='stapel'][data-run='gewonnen'] #app {
+  grid-template-rows: 55% minmax(0, 1fr);
+}
+body[data-layout='stapel'][data-view='welt'] #app {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+body[data-layout='stapel'][data-view='code'] #app {
+  grid-template-rows: 0 minmax(0, 1fr);
+}
+body[data-layout='stapel'][data-tastatur][data-view='beides'] #app {
+  grid-template-rows: 28% minmax(0, 1fr);
+}
+body[data-layout='stapel'] #side-pane {
+  border-left: none;
+  border-top: 1px solid var(--line);
+}
+
+/* Landscape: side by side, with a slimmer program pane. */
+body[data-layout='kompakt'] #app {
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 46%);
+}
+body[data-layout='kompakt'][data-view='welt'] #app {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+body[data-layout='kompakt'][data-view='code'] #app,
+body[data-layout='kompakt'][data-tastatur] #app {
+  grid-template-columns: 0 minmax(0, 1fr);
+}
+body[data-layout='kompakt'][data-tastatur] #world-pane {
+  visibility: hidden;
+}
+/* With the bigger world while running there is no room for the task card. */
+body[data-layout='stapel'][data-run='laeuft'] #task,
+body[data-layout='stapel'][data-run='pause'] #task,
+body[data-layout='stapel'][data-run='gewonnen'] #task {
+  display: none;
 }

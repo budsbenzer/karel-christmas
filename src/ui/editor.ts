@@ -8,6 +8,7 @@ import {
   moveCompletionSelection,
   nextSnippetField,
   selectedCompletion,
+  snippet,
   snippetCompletion,
   type Completion,
   type CompletionContext,
@@ -22,6 +23,7 @@ import {
   cursorLineStart,
   cursorLineUp,
   defaultKeymap,
+  deleteLine,
   deleteCharBackward,
   deleteCharForward,
   deleteGroupBackward,
@@ -30,8 +32,18 @@ import {
   historyKeymap,
   indentLess,
   indentSelection,
+  undo,
 } from '@codemirror/commands';
-import { HighlightStyle, StreamLanguage, indentOnInput, indentUnit, syntaxHighlighting } from '@codemirror/language';
+import {
+  HighlightStyle,
+  IndentContext,
+  StreamLanguage,
+  getIndentation,
+  indentOnInput,
+  indentString,
+  indentUnit,
+  syntaxHighlighting,
+} from '@codemirror/language';
 import { Compartment, EditorState, Prec, StateEffect, StateField, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, drawSelection, keymap, lineNumbers, type DecorationSet, type Command } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
@@ -119,7 +131,7 @@ const BASE_COMPLETIONS: Completion[] = [
     'BLICK NACH WESTEN',
   ].map((w) => word(w, 'constant', 'Bedingung')),
   ...['NICHT', 'UND', 'ODER', 'DANN', 'SONST', 'MACHE', 'MAL', 'ENDE'].map((w) => word(w, 'keyword')),
-  snippetCompletion('WIEDERHOLE ${3} MAL\n\t${}\nENDE', { label: 'WIEDERHOLE … MAL', type: 'keyword', detail: 'Schleife', boost: 2 }),
+  snippetCompletion('WIEDERHOLE ${1:3} MAL\n\t${}\nENDE', { label: 'WIEDERHOLE … MAL', type: 'keyword', detail: 'Schleife', boost: 2 }),
   snippetCompletion('WIEDERHOLE IMMER\n\t${}\nENDE', { label: 'WIEDERHOLE IMMER', type: 'keyword', detail: 'Schleife', boost: 1 }),
   snippetCompletion('WENN ${FREI VORN} DANN\n\t${}\nENDE', { label: 'WENN … DANN', type: 'keyword', detail: 'Abfrage', boost: 2 }),
   snippetCompletion('WENN ${FREI VORN} DANN\n\t${}\nSONST\n\t${}\nENDE', { label: 'WENN … SONST', type: 'keyword', detail: 'Abfrage', boost: 1 }),
@@ -358,5 +370,70 @@ export class CodeEditor {
     const insert = atLineStart ? text : `\n${text}`;
     this.view.dispatch({ changes: { from: pos, insert }, selection: { anchor: pos + insert.length } });
     this.view.focus();
+  }
+
+  // ---- Touch command bar (phones): inserts that work without the on-screen keyboard ----
+
+  /**
+   * Move the cursor onto a line of its own (the current one if it is empty, else a new,
+   * correctly indented line after it), ready for a command or block.
+   */
+  private freshLine(): void {
+    const { state } = this.view;
+    const line = state.doc.lineAt(state.selection.main.head);
+    if (line.text.trim() === '') {
+      const indent = indentString(state, getIndentation(state, line.from) ?? 0);
+      this.view.dispatch({ changes: { from: line.from, to: line.to, insert: indent }, selection: { anchor: line.from + indent.length } });
+      return;
+    }
+    // An empty line right below (like the body of a block just inserted) is taken as it is.
+    if (line.number < state.doc.lines) {
+      const next = state.doc.line(line.number + 1);
+      if (next.text.trim() === '' && next.length > 0) {
+        this.view.dispatch({ selection: { anchor: next.to } });
+        return;
+      }
+    }
+    const cx = new IndentContext(state, { simulateBreak: line.to, simulateDoubleBreak: false });
+    const indent = `\n${indentString(state, getIndentation(cx, line.to) ?? 0)}`;
+    this.view.dispatch({ changes: { from: line.to, insert: indent }, selection: { anchor: line.to + indent.length }, userEvent: 'input' });
+  }
+
+  /** A command (VOR, LEGE AB …) on its own line. */
+  insertCommand(text: string): void {
+    this.freshLine();
+    this.view.dispatch(this.view.state.replaceSelection(text), { scrollIntoView: true, userEvent: 'input' });
+  }
+
+  /** A block template ("WIEDERHOLE ${1:3} MAL\n\t${}\nENDE") with its fields, on its own line. */
+  insertBlock(template: string): void {
+    this.freshLine();
+    const pos = this.view.state.selection.main.head;
+    snippet(template)(this.view, null as unknown as Completion, pos, pos);
+    this.view.dispatch({ scrollIntoView: true });
+  }
+
+  /** A word inside a line (a condition, NICHT, UND …), replacing a selected template field. */
+  insertWord(text: string): void {
+    const { state } = this.view;
+    const { from, to } = state.selection.main;
+    const before = state.sliceDoc(Math.max(0, from - 1), from);
+    const after = state.sliceDoc(to, to + 1);
+    const insert = `${before && !/\s/.test(before) ? ' ' : ''}${text}${after && !/\s/.test(after) ? ' ' : ''}`;
+    this.view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, scrollIntoView: true, userEvent: 'input' });
+  }
+
+  undo(): void {
+    undo(this.view);
+  }
+
+  deleteLine(): void {
+    deleteLine(this.view);
+  }
+
+  /** Put the cursor at the end of the program (before anything was tapped, it sits at the very start). */
+  cursorToEnd(): void {
+    const end = this.view.state.doc.length;
+    this.view.dispatch({ selection: { anchor: end }, scrollIntoView: true });
   }
 }

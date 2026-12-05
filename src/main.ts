@@ -4,6 +4,7 @@ import { GameView } from './render/gameView';
 import { gpuName, parseQuality, type QualityName } from './render/quality';
 import { Stage } from './render/stage';
 import { CodeEditor } from './ui/editor';
+import { Mobile } from './ui/mobile';
 import { Runner, SPEEDS, type RunState } from './ui/runner';
 import { goalOf, goalText } from './world/goals';
 
@@ -42,6 +43,14 @@ game.load(level().variants, true);
 
 const editor = new CodeEditor($('editor'), '', (code) => store.set(`code:${level().id}`, code));
 
+// Phones: stacked or slim layout, view switch, command bar, on-screen keyboard.
+// After the panes change size, frame the level again (two frames: the canvas resizes first).
+let reframe = 0;
+const mobile = new Mobile(editor, store, () => {
+  cancelAnimationFrame(reframe);
+  reframe = requestAnimationFrame(() => (reframe = requestAnimationFrame(() => stage.resetCamera())));
+});
+
 const BAG_NAMES = { zuckerstange: 'Zuckerstange', lebkuchen: 'Lebkuchen', geschenk: 'Geschenk' };
 function updateHud(): void {
   const bag = game.world.bag;
@@ -59,6 +68,7 @@ async function loadLevel(i: number): Promise<void> {
   const def = level().def;
   game.load(level().variants, true);
   editor.setCode(store.get(`code:${level().id}`) ?? def.meta['code'] ?? '');
+  mobile.levelLoaded();
   $('level-title').textContent = def.title;
   $('task-text').textContent = def.meta['aufgabe'] ?? goalText(goalOf(def));
   $('task-variants').hidden = level().variants.length < 2;
@@ -78,6 +88,7 @@ function showStatus(text: string, kind: 'info' | 'fehler' | 'erfolg'): void {
   el.hidden = !text;
   el.textContent = text;
   el.className = kind;
+  if (kind === 'fehler') mobile.showCode();
 }
 
 function showOverlay(title: string, text: string, primary: [string, () => void], secondary?: [string, () => void]): void {
@@ -93,6 +104,7 @@ function showOverlay(title: string, text: string, primary: [string, () => void],
     s.onclick = secondary[1];
   }
   $('overlay').hidden = false;
+  mobile.showWorld();
 }
 
 function hideOverlay(): void {
@@ -110,7 +122,7 @@ const buttons = {
 
 function onState(s: RunState): void {
   const active = s === 'laeuft' || s === 'pause';
-  buttons.start.textContent = s === 'pause' ? '▶ Weiter' : '▶ Start';
+  buttons.start.querySelector('.lbl')!.textContent = s === 'pause' ? ' Weiter' : ' Start';
   buttons.start.disabled = s === 'laeuft';
   buttons.pause.disabled = s !== 'laeuft';
   buttons.stop.disabled = !active;
@@ -146,11 +158,13 @@ async function restart(): Promise<void> {
 
 buttons.start.addEventListener('click', () => {
   hideOverlay();
+  mobile.beforeRun();
   void runner.start();
 });
 buttons.pause.addEventListener('click', () => runner.pause());
 buttons.step.addEventListener('click', () => {
   hideOverlay();
+  mobile.beforeRun();
   void runner.step();
 });
 buttons.stop.addEventListener('click', () => runner.stop());
