@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { FXAAPass } from 'three/examples/jsm/postprocessing/FXAAPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { Animator } from './anim';
 import { makeSky, NightSky, Snow } from './effects';
 import { FrameStats, quality, type Quality, type QualityName } from './quality';
@@ -39,12 +43,20 @@ export class Stage {
   private levelH = 10;
   /** Debug: ?zoom=2 frames the camera closer. */
   private readonly zoom = Number(new URLSearchParams(location.search).get('zoom')) || 1;
+  /** Debug: ?aa=off turns the FXAA pass off, to compare looks and frame rates. */
+  private readonly aaOff = new URLSearchParams(location.search).get('aa') === 'off';
+  /** Scene → FXAA → sRGB output; only used while the preset asks for FXAA. */
+  private readonly composer: EffectComposer;
 
   constructor(private readonly container: HTMLElement, qualityName: QualityName) {
     this.q = quality(qualityName);
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(this.q.pixelRatio);
     container.appendChild(this.renderer.domElement);
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.composer.addPass(new FXAAPass());
+    this.composer.addPass(new OutputPass());
 
     this.textures = makeTextures();
     this.scene.add(makeSky());
@@ -83,6 +95,7 @@ export class Stage {
   setQuality(name: QualityName): void {
     this.q = quality(name);
     this.renderer.setPixelRatio(this.q.pixelRatio);
+    this.composer.setPixelRatio(this.q.pixelRatio);
     this.resize();
     this.scene.remove(this.snow.points);
     this.snow.dispose();
@@ -216,6 +229,8 @@ export class Stage {
     const h = this.container.clientHeight;
     if (!w || !h) return;
     this.renderer.setSize(w, h);
+    this.composer.setPixelRatio(this.q.pixelRatio);
+    this.composer.setSize(w, h);
     const before = this.camera.aspect;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -250,6 +265,7 @@ export class Stage {
     this.updateFollow(dt);
     this.updateCamera(dt);
     this.snow.update(dt, now);
-    this.renderer.render(this.scene, this.camera);
+    if (this.q.fxaa && !this.aaOff) this.composer.render(dt);
+    else this.renderer.render(this.scene, this.camera);
   };
 }
